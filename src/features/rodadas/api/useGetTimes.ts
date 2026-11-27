@@ -3,9 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Jogador } from '@/@types';
 import api from '@/api';
 
-type JogadorComTime = Jogador & {
+export type JogadorComTime = Jogador & {
   numero_time: number;
   nome_time: string;
+  is_craque?: boolean | number;
+  is_pe_de_rato?: boolean | number;
+  overall_snapshot?: number | null;
 };
 
 /**
@@ -20,6 +23,6 @@ export const useGetTimes = (rodadaId: number) => {
       return data;
     },
     enabled: !!rodadaId,
-    staleTime: 1000 * 60 * 5, // 5 minutos
+    staleTime: 0, // Atualiza de imediato após alteração de times
   });
 };

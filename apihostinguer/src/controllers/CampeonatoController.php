@@ -202,6 +202,9 @@ class CampeonatoController
             [$id, $timeId]
         );
 
+        // Auto-sincroniza atletas do time para o campeonato_elencos se necessário
+        $this->syncElencoTimeSeNecessario($id, $timeId);
+
         http_response_code(201);
         echo json_encode(['success' => true]);
     }
@@ -249,6 +252,12 @@ class CampeonatoController
             [$novaFase, $id]
         );
 
+        // Garante sincronização dos elencos dos times inscritos
+        $timesInscritos = $this->db->fetchAll("SELECT time_id FROM campeonato_times WHERE campeonato_id = ?", [$id]);
+        foreach ($timesInscritos as $ti) {
+            $this->syncElencoTimeSeNecessario($id, (int)$ti['time_id']);
+        }
+
         // Se Liga com modo fixo: gera as partidas de rodadas automaticamente
         // (estrutura da liga usa rodadas manuais, então apenas muda a fase)
 
@@ -263,22 +272,26 @@ class CampeonatoController
     {
         $camp = $this->getCampeonatoOr404($id);
 
+        $input = $this->json();
+        $inputCampeaoId = !empty($input['time_campeao_id']) ? (int)$input['time_campeao_id'] : null;
+
         // Para Copa (mata-mata): campeão vem da partida final
         $campeaoId = null;
         $formato   = $camp['formato'] ?? '';
-        $ehCopa    = str_starts_with($formato, 'copa_') || in_array($formato, ['grupos', 'mata-mata', 'mata_mata']);
+        $temPartidasMata = $this->db->fetchOne("SELECT id FROM campeonato_partidas WHERE campeonato_id = ? AND fase = 'mata_mata' LIMIT 1", [$id]);
+        $ehCopa    = str_starts_with($formato, 'copa_') || in_array($formato, ['grupos', 'mata-mata', 'mata_mata', 'copa']) || !empty($temPartidasMata);
 
         if ($ehCopa) {
-            // Busca vencedor da partida final do mata-mata
+            // Busca a partida final do mata-mata (final ou grand_final)
             $final = $this->db->fetchOne("
                 SELECT placar_timeA, placar_timeB, placar_penaltis_timeA, placar_penaltis_timeB,
-                       timeA_id, timeB_id
+                       timeA_id, timeB_id, status
                 FROM campeonato_partidas
-                WHERE campeonato_id = ? AND fase = 'mata_mata' AND fase_mata_mata = 'final' AND status = 'finalizada'
+                WHERE campeonato_id = ? AND fase = 'mata_mata' AND fase_mata_mata IN ('final', 'grand_final')
                 ORDER BY id DESC LIMIT 1
             ", [$id]);
 
-            if ($final) {
+            if ($final && $final['status'] === 'finalizada') {
                 $pA = (int)$final['placar_timeA'];
                 $pB = (int)$final['placar_timeB'];
                 $penA = $final['placar_penaltis_timeA'] !== null ? (int)$final['placar_penaltis_timeA'] : null;
@@ -289,7 +302,15 @@ class CampeonatoController
                 } elseif ($pB > $pA || ($pA === $pB && $penB !== null && $penB > $penA)) {
                     $campeaoId = (int)$final['timeB_id'];
                 }
+            } elseif ($inputCampeaoId) {
+                $campeaoId = $inputCampeaoId;
+            } elseif ($final && $final['status'] !== 'finalizada') {
+                throw new HttpError("A Grande Final do mata-mata ainda não foi realizada. Jogue e finalize a final antes de encerrar o campeonato.", 400);
             }
+        }
+
+        if (!$campeaoId && $inputCampeaoId) {
+            $campeaoId = $inputCampeaoId;
         }
 
         // Para Liga ou fallback: usa classificação de pontos
@@ -781,6 +802,11 @@ class CampeonatoController
             [$id]
         );
 
+        // Garante sincronização dos elencos de todos os times da fase de grupos
+        foreach ($timeIds as $tId) {
+            $this->syncElencoTimeSeNecessario($id, (int)$tId);
+        }
+
         http_response_code(201);
         echo json_encode(['success' => true, 'total_partidas' => count($partidas)]);
     }
@@ -903,11 +929,14 @@ class CampeonatoController
         foreach ($input['times'] as $idx => $timeSorteado) {
             $cfg     = $timesConfig[$idx] ?? ['nome' => "Time " . ($idx + 1), 'logo_url' => null];
             $nome    = $timeSorteado['nome'] ?? $cfg['nome'];
-            $logoUrl = $cfg['logo_url'];
+            $logoUrl = $timeSorteado['logo_url'] ?? $timeSorteado['logo'] ?? $cfg['logo_url'];
 
-            $existing = $this->db->fetchOne("SELECT id FROM times WHERE nome = ?", [$nome]);
+            $existing = $this->db->fetchOne("SELECT id, logo_url FROM times WHERE nome = ?", [$nome]);
             if ($existing) {
                 $timeId = (int)$existing['id'];
+                if (!empty($logoUrl) && empty($existing['logo_url'])) {
+                    $this->db->execute("UPDATE times SET logo_url = ? WHERE id = ?", [$logoUrl, $timeId]);
+                }
             } else {
                 $this->db->execute(
                     "INSERT INTO times (nome, logo_url) VALUES (?, ?)",
@@ -1027,6 +1056,41 @@ class CampeonatoController
     // =========================================================
     // HELPERS PRIVADOS
     // =========================================================
+
+    
+    private function syncElencoTimeSeNecessario(int $campeonatoId, int $timeId): void
+    {
+        $temNoElenco = $this->db->fetchOne(
+            "SELECT COUNT(*) AS total FROM campeonato_elencos WHERE campeonato_id = ? AND time_id = ?",
+            [$campeonatoId, $timeId]
+        );
+        if ((int)($temNoElenco['total'] ?? 0) === 0) {
+            $baseJogadores = $this->db->fetchAll(
+                "SELECT jogador_id, is_capitao, is_pe_de_rato FROM time_jogadores WHERE time_id = ?",
+                [$timeId]
+            );
+            if (empty($baseJogadores)) {
+                $baseJogadores = $this->db->fetchAll(
+                    "SELECT jogador_id, is_capitao, is_pe_de_rato FROM campeonato_elencos WHERE time_id = ? ORDER BY campeonato_id DESC",
+                    [$timeId]
+                );
+            }
+            foreach ($baseJogadores as $bj) {
+                try {
+                    $exists = $this->db->fetchOne(
+                        "SELECT id FROM campeonato_elencos WHERE campeonato_id = ? AND time_id = ? AND jogador_id = ?",
+                        [$campeonatoId, $timeId, $bj['jogador_id']]
+                    );
+                    if (!$exists) {
+                        $this->db->execute(
+                            "INSERT INTO campeonato_elencos (campeonato_id, time_id, jogador_id, is_capitao, is_pe_de_rato) VALUES (?, ?, ?, ?, ?)",
+                            [$campeonatoId, $timeId, $bj['jogador_id'], $bj['is_capitao'] ?? 0, $bj['is_pe_de_rato'] ?? 0]
+                        );
+                    }
+                } catch (\Throwable $e) {}
+            }
+        }
+    }
 
     private function getCampeonatoOr404(int $id): array
     {
@@ -1237,6 +1301,12 @@ class CampeonatoController
     public function elencoCompleto(int $id): void
     {
         $this->getCampeonatoOr404($id);
+
+        // Garante que todos os times inscritos tenham seus atletas em campeonato_elencos
+        $timesInscritos = $this->db->fetchAll("SELECT time_id FROM campeonato_times WHERE campeonato_id = ?", [$id]);
+        foreach ($timesInscritos as $ti) {
+            $this->syncElencoTimeSeNecessario($id, (int)$ti['time_id']);
+        }
 
         $rows = $this->db->fetchAll("
             SELECT ce.id, ce.campeonato_id, ce.time_id, ce.jogador_id,

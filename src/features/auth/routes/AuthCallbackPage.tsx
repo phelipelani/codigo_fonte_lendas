@@ -41,15 +41,15 @@ export function AuthCallbackPage() {
         className="text-center"
       >
         <div className="relative mb-6">
-          <Loader2 className="mx-auto h-16 w-16 animate-spin text-cyan-400" />
+          <Loader2 className="mx-auto h-16 w-16 animate-spin text-brandPink" />
           <motion.div
-            className="absolute inset-0 rounded-full bg-cyan-500/20 blur-xl"
+            className="absolute inset-0 rounded-full bg-brandPink/20 blur-xl"
             animate={{ scale: [1, 1.3, 1], opacity: [0.3, 0.5, 0.3] }}
             transition={{ duration: 2, repeat: Infinity }}
           />
         </div>
-        <p className="text-cyan-100/70 font-medium text-lg">Finalizando login com Google...</p>
-        <p className="text-cyan-100/40 text-sm mt-2">Você será redirecionado em instantes</p>
+        <p className="text-textPrimary font-sport uppercase tracking-wider text-xl font-bold">Finalizando login com Google...</p>
+        <p className="text-brandMuted font-sans text-xs sm:text-sm mt-2">Você será redirecionado em instantes</p>
       </motion.div>
     </div>
   )

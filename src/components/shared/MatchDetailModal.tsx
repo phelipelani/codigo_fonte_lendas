@@ -9,7 +9,8 @@ import { cn, formatDate } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 interface MatchDetailModalProps {
-  partida: any;
+  partida?: any;
+  matchId?: number;
   onClose: () => void;
 }
 
@@ -50,19 +51,21 @@ const EventRow = React.memo(function EventRow({ evento, side }: { evento: any; s
   );
 });
 
-const MatchDetailModal = React.memo(function MatchDetailModal({ partida, onClose }: MatchDetailModalProps) {
+const MatchDetailModal = React.memo(function MatchDetailModal({ partida: propPartida, matchId, onClose }: MatchDetailModalProps) {
+  const partida = propPartida || (matchId ? { id: matchId } : {});
+  const effectiveId = partida.id || partida.partida_id || matchId;
   const { data: detalhes, isLoading } = useQuery({
-    queryKey: ['partida-detalhe', partida.id],
+    queryKey: ['partida-detalhe', effectiveId],
     queryFn: async () => {
       try {
-        const res = await api.get(`/partidas/${partida.id || partida.partida_id}/detalhes`);
+        const res = await api.get(`/partidas/${effectiveId}/detalhes`);
         return res.data;
       } catch {
         // Se não tiver endpoint de detalhe, retorna a partida básica
         return partida;
       }
     },
-    enabled: !!partida.id,
+    enabled: !!effectiveId,
     staleTime: 60000,
   });
 

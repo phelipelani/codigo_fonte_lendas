@@ -19,8 +19,8 @@ const StatCard = ({ label, value, icon: Icon, color, subtitle, delay = 0 }: any)
     transition={{ delay }}
     className={cn(
       "rounded-xl border p-3 text-center transition-all",
-      "bg-surface/50 backdrop-blur-md",
-      "border-border hover:border-cyan-500/40"
+      "bg-[#111722]/90 backdrop-blur-md",
+      "border-[#273244] hover:border-cyan-500/40"
     )}
   >
     <div className={cn("w-8 h-8 rounded-lg mx-auto mb-1 flex items-center justify-center", `bg-${color}/10 text-${color}`)}>
@@ -38,9 +38,9 @@ const RankingCard = ({ title, data, icon: Icon, color, metricKey = 'total', metr
     initial={{ opacity: 0, y: 20 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ delay }}
-    className="rounded-xl border border-border bg-surface/50 backdrop-blur-md overflow-hidden"
+    className="rounded-xl border border-[#273244] bg-[#111722]/90 backdrop-blur-md overflow-hidden"
   >
-    <div className={cn("p-3 border-b border-border flex items-center gap-2", `bg-gradient-to-r from-${color}/10 to-transparent`)}>
+    <div className={cn("p-3 border-b border-[#273244] flex items-center gap-2", `bg-gradient-to-r from-${color}/10 to-transparent`)}>
       <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center", `bg-${color}/20 text-${color}`)}>
         <Icon size={14} />
       </div>
@@ -56,11 +56,11 @@ const RankingCard = ({ title, data, icon: Icon, color, metricKey = 'total', metr
               i === 0 ? "bg-amber-500/20 text-amber-400" :
               i === 1 ? "bg-gray-400/20 text-gray-300" :
               i === 2 ? "bg-orange-600/20 text-orange-400" :
-              "bg-surfaceElevated text-textMuted"
+              "bg-[#1C2635] text-textMuted"
             )}>
               {i + 1}
             </span>
-            <div className="w-7 h-7 rounded-full bg-surfaceElevated border border-border overflow-hidden">
+            <div className="w-7 h-7 rounded-full bg-[#1C2635] border border-[#273244] overflow-hidden">
               {j.foto_url ? (
                 <img src={j.foto_url} className="w-full h-full object-cover" />
               ) : (
@@ -93,14 +93,14 @@ const PartidaCard = ({ partida, timeId }: any) => {
   const resultadoColor = partida.resultado === 'V' ? 'emerald' : partida.resultado === 'D' ? 'red' : 'amber';
   
   return (
-    <div className="flex items-center gap-3 p-2 rounded-lg bg-surfaceElevated/30 border border-border/50">
+    <div className="flex items-center gap-3 p-2 rounded-lg bg-[#1C2635]/30 border border-[#273244]/50">
       <div className={cn(
         "w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm",
         `bg-${resultadoColor}-500/20 text-${resultadoColor}-400`
       )}>
         {partida.resultado}
       </div>
-      <div className="w-8 h-8 rounded-full bg-surfaceElevated border border-border overflow-hidden flex-shrink-0">
+      <div className="w-8 h-8 rounded-full bg-[#1C2635] border border-[#273244] overflow-hidden flex-shrink-0">
         {advLogo ? (
           <img src={advLogo} className="w-full h-full object-cover" />
         ) : (
@@ -162,7 +162,7 @@ export function AnalyticsTimeView() {
       {/* Header com Seletor */}
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="text-center mb-6">
         <h2 className="text-2xl font-black mb-4">
-          <span className="bg-gradient-to-r from-cyan-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">
+          <span className="font-sport font-black text-white uppercase tracking-wider">
             Análise por Time
           </span>
         </h2>
@@ -170,14 +170,14 @@ export function AnalyticsTimeView() {
         <div className="max-w-md mx-auto relative">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted z-10" size={18} />
           <Select value={timeId} onValueChange={setTimeId}>
-            <SelectTrigger className="h-12 pl-11 bg-surface/50 border-border text-white focus:border-cyan-400/50">
+            <SelectTrigger className="h-12 pl-11 bg-surface/50 border-[#273244] text-white focus:border-cyan-400/50">
               <SelectValue placeholder="Selecione um time..." />
             </SelectTrigger>
-            <SelectContent className="bg-surface border-border max-h-[300px]">
+            <SelectContent className="bg-surface border-[#273244] max-h-[300px]">
               {listaTimes.map((t: any) => (
                 <SelectItem key={t.id} value={String(t.id)} className="text-white focus:bg-cyan-500/10">
                   <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-surfaceElevated overflow-hidden">
+                    <div className="w-6 h-6 rounded-full bg-[#1C2635] overflow-hidden">
                       {t.logo_url ? <img src={t.logo_url} className="w-full h-full object-cover" /> : <Shirt size={14} className="m-auto mt-1 text-textMuted" />}
                     </div>
                     {t.nome}
@@ -222,7 +222,7 @@ export function AnalyticsTimeView() {
               className="rounded-xl border border-cyan-500/20 bg-gradient-to-r from-surface to-surfaceElevated p-4 md:p-6"
             >
               <div className="flex items-center gap-4">
-                <div className="w-20 h-20 md:w-24 md:h-24 rounded-xl border-2 border-cyan-500/30 overflow-hidden shadow-lg shadow-cyan-500/10 bg-surfaceElevated flex items-center justify-center">
+                <div className="w-20 h-20 md:w-24 md:h-24 rounded-xl border-2 border-cyan-500/30 overflow-hidden shadow-lg shadow-cyan-500/10 bg-[#1C2635] flex items-center justify-center">
                   {info.logo_url ? (
                     <img src={info.logo_url} className="w-full h-full object-cover" />
                   ) : (
@@ -260,12 +260,12 @@ export function AnalyticsTimeView() {
               className="grid grid-cols-1 md:grid-cols-2 gap-4"
             >
               {/* Aproveitamento */}
-              <div className="rounded-xl border border-border bg-surface/50 p-4">
+              <div className="rounded-xl border border-[#273244] bg-surface/50 p-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm text-textMuted">Aproveitamento</span>
                   <span className="text-lg font-black text-cyan-400">{aproveitamento}%</span>
                 </div>
-                <div className="w-full h-3 bg-surfaceElevated rounded-full overflow-hidden">
+                <div className="w-full h-3 bg-[#1C2635] rounded-full overflow-hidden">
                   <div className="h-full bg-gradient-to-r from-cyan-500 to-emerald-500 transition-all" style={{ width: `${aproveitamento}%` }} />
                 </div>
                 <div className="flex justify-between mt-2 text-xs text-textMuted">
@@ -275,7 +275,7 @@ export function AnalyticsTimeView() {
               </div>
 
               {/* Saldo de Gols */}
-              <div className="rounded-xl border border-border bg-surface/50 p-4">
+              <div className="rounded-xl border border-[#273244] bg-surface/50 p-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm text-textMuted">Saldo de Gols</span>
                   <span className={cn("text-lg font-black", saldoGols > 0 ? "text-emerald-400" : saldoGols < 0 ? "text-red-400" : "text-amber-400")}>
@@ -287,7 +287,7 @@ export function AnalyticsTimeView() {
                     <div className="flex justify-between text-xs mb-1">
                       <span className="text-emerald-400">Pró: {desempenho.gols_pro || 0}</span>
                     </div>
-                    <div className="w-full h-2 bg-surfaceElevated rounded-full overflow-hidden">
+                    <div className="w-full h-2 bg-[#1C2635] rounded-full overflow-hidden">
                       <div className="h-full bg-emerald-500" style={{ width: `${Math.min(100, ((desempenho.gols_pro || 0) / Math.max(desempenho.gols_pro || 1, desempenho.gols_contra || 1)) * 100)}%` }} />
                     </div>
                   </div>
@@ -295,7 +295,7 @@ export function AnalyticsTimeView() {
                     <div className="flex justify-between text-xs mb-1">
                       <span className="text-red-400">Contra: {desempenho.gols_contra || 0}</span>
                     </div>
-                    <div className="w-full h-2 bg-surfaceElevated rounded-full overflow-hidden">
+                    <div className="w-full h-2 bg-[#1C2635] rounded-full overflow-hidden">
                       <div className="h-full bg-red-500" style={{ width: `${Math.min(100, ((desempenho.gols_contra || 0) / Math.max(desempenho.gols_pro || 1, desempenho.gols_contra || 1)) * 100)}%` }} />
                     </div>
                   </div>
@@ -334,7 +334,7 @@ export function AnalyticsTimeView() {
             {/* Últimas Partidas */}
             {ultimasPartidas.length > 0 && (
               <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
-                className="rounded-xl border border-border bg-surface/50 p-4"
+                className="rounded-xl border border-[#273244] bg-surface/50 p-4"
               >
                 <div className="flex items-center gap-2 mb-3">
                   <Calendar size={16} className="text-cyan-400" />

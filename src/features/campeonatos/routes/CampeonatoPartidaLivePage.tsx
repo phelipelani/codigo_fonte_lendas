@@ -35,7 +35,7 @@ const ModalAssistencia = ({ isOpen, onClose, jogadoresTime, autorGolId, onConfir
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-[#0a1628] border-cyan-500/20 max-w-sm">
+      <DialogContent className="bg-[#111722] border-[#273244] max-w-sm">
         <DialogHeader>
           <DialogTitle className="text-white">Quem deu o passe?</DialogTitle>
           <DialogDescription className="sr-only">Selecione quem deu a assistência</DialogDescription>
@@ -43,7 +43,7 @@ const ModalAssistencia = ({ isOpen, onClose, jogadoresTime, autorGolId, onConfir
         <div className="grid grid-cols-2 gap-2 py-4">
           <Button
             variant="outline"
-            className="col-span-2 border-dashed border-cyan-500/30 text-cyan-100/70 hover:bg-cyan-500/10"
+            className="col-span-2 border-dashed border-[#273244] text-[#9AA7B8] hover:bg-white/15/10"
             onClick={() => onConfirm(null)}
           >
             Jogada Individual (Sem Assist.)
@@ -52,7 +52,7 @@ const ModalAssistencia = ({ isOpen, onClose, jogadoresTime, autorGolId, onConfir
             <Button
               key={j.id}
               variant="ghost"
-              className="justify-start truncate text-white hover:bg-cyan-500/10"
+              className="justify-start truncate text-white hover:bg-white/15/10"
               onClick={() => onConfirm(j.id)}
             >
               {j.nome}
@@ -68,26 +68,26 @@ const ModalSelecaoTime = ({ isOpen, onClose, times, onSelect }: any) => {
   if (!isOpen) return null;
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-[#0a1628] border-cyan-500/20">
+      <DialogContent className="bg-[#111722] border-[#273244]">
         <DialogHeader>
           <DialogTitle className="text-white">Selecione o Time</DialogTitle>
           <DialogDescription className="sr-only">Escolha o time</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 py-4">
           {times.length === 0 ? (
-            <p className="text-center text-cyan-100/50 py-4">Nenhum time disponível.</p>
+            <p className="text-center text-[#9AA7B8] py-4">Nenhum time disponível.</p>
           ) : (
             times.map((t: any) => (
               <button
                 key={t.id}
                 onClick={() => onSelect(t)}
-                className="p-4 rounded-xl border border-cyan-500/20 bg-[#0d1f35]/50 hover:bg-cyan-500/10 hover:border-cyan-500/40 flex items-center gap-4 transition-all"
+                className="p-4 rounded-xl border border-[#273244] bg-[#1C2635]/50 hover:bg-white/15/10 hover:border-white/15/40 flex items-center gap-4 transition-all"
               >
-                <div className="w-12 h-12 rounded-full bg-[#0a1628] border border-cyan-500/20 flex items-center justify-center overflow-hidden">
+                <div className="w-12 h-12 rounded-full bg-[#111722] border border-[#273244] flex items-center justify-center overflow-hidden">
                   {t.logo ? (
                     <img src={t.logo} className="w-full h-full object-cover" />
                   ) : (
-                    <span className="font-bold text-cyan-400">{t.nome.substring(0, 2)}</span>
+                    <span className="font-bold text-[#A3FF12]">{t.nome.substring(0, 2)}</span>
                   )}
                 </div>
                 <span className="font-bold text-lg text-white">{t.nome}</span>
@@ -115,15 +115,15 @@ const ModalConfirmacao: React.FC<{
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.9, opacity: 0 }}
-          className="bg-[#0a1628] rounded-xl p-6 max-w-md w-full mx-4 border border-cyan-500/20"
+          className="bg-[#111722] rounded-xl p-6 max-w-md w-full mx-4 border border-[#273244]"
         >
           <h3 className="text-xl font-bold text-white mb-4">{titulo}</h3>
-          <p className="text-cyan-100/60 mb-6">{mensagem}</p>
+          <p className="text-[#9AA7B8] mb-6">{mensagem}</p>
           <div className="flex gap-3 justify-end">
             <Button
               onClick={onClose}
               variant="outline"
-              className="border-cyan-500/30 text-cyan-100/70 hover:bg-cyan-500/10"
+              className="border-[#273244] text-[#9AA7B8] hover:bg-white/15/10"
             >
               Cancelar
             </Button>
@@ -180,7 +180,7 @@ const ModalSubstituicaoPartida = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-[#0a1628] border-cyan-500/20 max-w-md">
+      <DialogContent className="bg-[#111722] border-[#273244] max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
@@ -188,13 +188,13 @@ const ModalSubstituicaoPartida = ({
             </div>
             <div>
               <DialogTitle className="text-white text-lg">Substituição</DialogTitle>
-              <p className="text-cyan-100/50 text-xs">Trocar jogador durante a partida</p>
+              <p className="text-[#9AA7B8] text-xs">Trocar jogador durante a partida</p>
             </div>
           </div>
           <DialogDescription className="sr-only">Selecione o jogador que vai entrar</DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-3 items-center gap-4 py-4 border-y border-cyan-500/10">
+        <div className="grid grid-cols-3 items-center gap-4 py-4 border-y border-[#273244]/60">
           <div className="flex flex-col items-center text-center">
             <div className="w-14 h-14 rounded-full bg-red-500/20 border-2 border-red-500/40 flex items-center justify-center mb-2">
               <span className="text-red-400 font-bold text-sm">
@@ -214,15 +214,15 @@ const ModalSubstituicaoPartida = ({
           <div className="flex flex-col items-center text-center">
             <div className={cn(
               "w-14 h-14 rounded-full flex items-center justify-center mb-2 border-2 transition-all",
-              selecionado ? "bg-emerald-500/20 border-emerald-500/40" : "bg-[#0d1f35] border-dashed border-cyan-500/30"
+              selecionado ? "bg-emerald-500/20 border-emerald-500/40" : "bg-[#1C2635] border-dashed border-[#273244]"
             )}>
               {selecionado ? (
                 <span className="text-emerald-400 font-bold text-sm">{jogadorSelecionadoObj?.nome.substring(0, 2).toUpperCase()}</span>
               ) : (
-                <UserPlus size={20} className="text-cyan-500/40" />
+                <UserPlus size={20} className="text-[#9AA7B8]/60" />
               )}
             </div>
-            <span className={cn("text-xs font-medium truncate max-w-full", selecionado ? "text-emerald-400" : "text-cyan-100/40")}>
+            <span className={cn("text-xs font-medium truncate max-w-full", selecionado ? "text-emerald-400" : "text-[#9AA7B8]/70")}>
               {selecionado ? jogadorSelecionadoObj?.nome : "Selecione"}
             </span>
             <span className="text-[10px] text-emerald-400/60 uppercase">Entra</span>
@@ -230,19 +230,19 @@ const ModalSubstituicaoPartida = ({
         </div>
 
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-cyan-100/40" size={16} />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9AA7B8]/70" size={16} />
           <input
             type="text"
             placeholder="Buscar jogador disponível..."
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            className="w-full h-10 pl-9 pr-4 rounded-lg bg-[#0d1f35]/50 border border-cyan-500/20 text-white placeholder:text-cyan-100/30 focus:outline-none focus:border-cyan-500/40"
+            className="w-full h-10 pl-9 pr-4 rounded-lg bg-[#1C2635]/50 border border-[#273244] text-white placeholder:text-cyan-100/30 focus:outline-none focus:border-white/15/40"
           />
         </div>
 
         <div className="max-h-[200px] overflow-y-auto space-y-1">
           {jogadoresFiltrados.length === 0 ? (
-            <p className="text-center text-cyan-100/40 text-sm py-6">Nenhum jogador disponível encontrado</p>
+            <p className="text-center text-[#9AA7B8]/70 text-sm py-6">Nenhum jogador disponível encontrado</p>
           ) : (
             jogadoresFiltrados.map((j) => (
               <button
@@ -250,21 +250,21 @@ const ModalSubstituicaoPartida = ({
                 onClick={() => setSelecionado(j.id)}
                 className={cn(
                   "w-full flex items-center gap-3 p-2.5 rounded-lg transition-all",
-                  selecionado === j.id ? "bg-cyan-500/10 border border-cyan-500/30" : "hover:bg-cyan-500/5 border border-transparent"
+                  selecionado === j.id ? "bg-white/15/10 border border-[#273244]" : "hover:bg-white/15/5 border border-transparent"
                 )}
               >
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-500/20 to-teal-500/20 border border-cyan-500/20 flex items-center justify-center overflow-hidden">
-                  {j.foto_url ? <img src={j.foto_url} className="w-full h-full object-cover" /> : <span className="text-cyan-400 text-xs font-bold">{j.nome.substring(0, 2).toUpperCase()}</span>}
+                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FF087F]/20 to-[#A3FF12]/20 border border-[#273244] flex items-center justify-center overflow-hidden">
+                  {j.foto_url ? <img src={j.foto_url} className="w-full h-full object-cover" /> : <span className="text-[#A3FF12] text-xs font-bold">{j.nome.substring(0, 2).toUpperCase()}</span>}
                 </div>
                 <span className="text-sm font-medium text-white flex-1 text-left">{j.nome}</span>
-                {selecionado === j.id && <CheckCircle size={16} className="text-cyan-400" />}
+                {selecionado === j.id && <CheckCircle size={16} className="text-[#A3FF12]" />}
               </button>
             ))
           )}
         </div>
 
         <div className="flex gap-3 pt-2">
-          <Button onClick={onClose} variant="outline" className="flex-1 border-cyan-500/30 text-cyan-100/70 hover:bg-cyan-500/10">Cancelar</Button>
+          <Button onClick={onClose} variant="outline" className="flex-1 border-[#273244] text-[#9AA7B8] hover:bg-white/15/10">Cancelar</Button>
           <Button onClick={handleConfirmar} disabled={!selecionado} className="flex-1 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white disabled:opacity-50">
             <RefreshCw size={16} className="mr-2" />Confirmar Troca
           </Button>
@@ -554,25 +554,25 @@ export const CampeonatoPartidaLivePage = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0a1628]">
-        <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
+      <div className="min-h-screen flex items-center justify-center bg-[#111722]">
+        <Loader2 className="h-8 w-8 animate-spin text-[#A3FF12]" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#0a1628] flex flex-col pb-20 relative">
+    <div className="min-h-screen bg-[#111722] flex flex-col pb-20 relative">
       {/* Campo de fundo decorativo */}
       <div className="absolute inset-0 pointer-events-none opacity-[0.03]" style={{ zIndex: 0 }}>
-        <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-cyan-500 -translate-y-1/2"></div>
-        <div className="absolute top-1/2 left-1/2 w-48 h-48 border-2 border-cyan-500 rounded-full -translate-x-1/2 -translate-y-1/2"></div>
-        <div className="absolute top-1/2 left-0 w-32 h-64 border-r-2 border-y-2 border-cyan-500 -translate-y-1/2"></div>
-        <div className="absolute top-1/2 right-0 w-32 h-64 border-l-2 border-y-2 border-cyan-500 -translate-y-1/2"></div>
+        <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-white/15 -translate-y-1/2"></div>
+        <div className="absolute top-1/2 left-1/2 w-48 h-48 border-2 border-white/15 rounded-full -translate-x-1/2 -translate-y-1/2"></div>
+        <div className="absolute top-1/2 left-0 w-32 h-64 border-r-2 border-y-2 border-white/15 -translate-y-1/2"></div>
+        <div className="absolute top-1/2 right-0 w-32 h-64 border-l-2 border-y-2 border-white/15 -translate-y-1/2"></div>
       </div>
 
       {/* Header */}
-      <div className="bg-[#0d1f35]/90 backdrop-blur border-b border-cyan-500/20 p-3 flex justify-between items-center sticky top-0 z-20">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="text-cyan-100/60 hover:text-white">
+      <div className="bg-[#1C2635]/90 backdrop-blur border-b border-[#273244] p-3 flex justify-between items-center sticky top-0 z-20">
+        <Button variant="ghost" onClick={() => navigate(-1)} className="text-[#9AA7B8] hover:text-white">
           <ArrowLeft className="mr-2 h-4 w-4" /> Sair
         </Button>
         
@@ -614,8 +614,8 @@ export const CampeonatoPartidaLivePage = () => {
                     </Button>
                   </div>
                 )}
-                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-[#0d1f35] border-2 border-cyan-500/30 flex items-center justify-center overflow-hidden shadow-lg">
-                  {store.timeA.logo ? <img src={store.timeA.logo} className="w-full h-full object-cover" /> : <span className="font-bold text-cyan-400">{store.timeA.nome.substring(0, 2)}</span>}
+                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-[#1C2635] border-2 border-[#273244] flex items-center justify-center overflow-hidden shadow-lg">
+                  {store.timeA.logo ? <img src={store.timeA.logo} className="w-full h-full object-cover" /> : <span className="font-bold text-[#A3FF12]">{store.timeA.nome.substring(0, 2)}</span>}
                 </div>
                 <span className="font-bold text-xs sm:text-sm text-center mt-1 text-white leading-tight">{store.timeA.nome}</span>
                 <motion.span 
@@ -630,18 +630,18 @@ export const CampeonatoPartidaLivePage = () => {
                   <Select value={store.goleiroA?.toString() || ''} onValueChange={(v) => store.setGoleiros(Number(v), store.goleiroB)} disabled={store.isRunning}>
                     <SelectTrigger className={cn(
                       "h-7 text-[10px] w-16 sm:w-20",
-                      !store.goleiroA ? "bg-red-500/20 border-red-500/50 animate-pulse" : "bg-[#0d1f35] border-cyan-500/20"
+                      !store.goleiroA ? "bg-red-500/20 border-red-500/50 animate-pulse" : "bg-[#1C2635] border-[#273244]"
                     )}>
                       <SelectValue placeholder="Goleiro" />
                     </SelectTrigger>
-                    <SelectContent className="bg-[#0a1628] border-cyan-500/20">
+                    <SelectContent className="bg-[#111722] border-[#273244]">
                       {goleiros?.map((g: any) => <SelectItem key={g.id} value={String(g.id)} className="text-white">{g.nome}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
               </>
             ) : (
-              <Button variant="outline" className="h-20 w-20 rounded-full border-dashed border-cyan-500/30 text-cyan-400" onClick={() => setModalTimeSlot('A')}>
+              <Button variant="outline" className="h-20 w-20 rounded-full border-dashed border-[#273244] text-[#A3FF12]" onClick={() => setModalTimeSlot('A')}>
                 <Plus /> Time A
               </Button>
             )}
@@ -649,7 +649,7 @@ export const CampeonatoPartidaLivePage = () => {
 
           {/* VS + Encerrar */}
           <div className="flex flex-col items-center">
-            <span className="text-2xl font-black text-cyan-500">×</span>
+            <span className="text-2xl font-black text-[#9AA7B8]">×</span>
             <Button 
               variant="destructive" 
               size="sm" 
@@ -672,8 +672,8 @@ export const CampeonatoPartidaLivePage = () => {
                     </Button>
                   </div>
                 )}
-                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-[#0d1f35] border-2 border-cyan-500/30 flex items-center justify-center overflow-hidden shadow-lg">
-                  {store.timeB.logo ? <img src={store.timeB.logo} className="w-full h-full object-cover" /> : <span className="font-bold text-cyan-400">{store.timeB.nome.substring(0, 2)}</span>}
+                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-[#1C2635] border-2 border-[#273244] flex items-center justify-center overflow-hidden shadow-lg">
+                  {store.timeB.logo ? <img src={store.timeB.logo} className="w-full h-full object-cover" /> : <span className="font-bold text-[#A3FF12]">{store.timeB.nome.substring(0, 2)}</span>}
                 </div>
                 <span className="font-bold text-xs sm:text-sm text-center mt-1 text-white leading-tight">{store.timeB.nome}</span>
                 <motion.span 
@@ -688,18 +688,18 @@ export const CampeonatoPartidaLivePage = () => {
                   <Select value={store.goleiroB?.toString() || ''} onValueChange={(v) => store.setGoleiros(store.goleiroA, Number(v))} disabled={store.isRunning}>
                     <SelectTrigger className={cn(
                       "h-7 text-[10px] w-16 sm:w-20",
-                      !store.goleiroB ? "bg-red-500/20 border-red-500/50 animate-pulse" : "bg-[#0d1f35] border-cyan-500/20"
+                      !store.goleiroB ? "bg-red-500/20 border-red-500/50 animate-pulse" : "bg-[#1C2635] border-[#273244]"
                     )}>
                       <SelectValue placeholder="Goleiro" />
                     </SelectTrigger>
-                    <SelectContent className="bg-[#0a1628] border-cyan-500/20">
+                    <SelectContent className="bg-[#111722] border-[#273244]">
                       {goleiros?.map((g: any) => <SelectItem key={g.id} value={String(g.id)} className="text-white">{g.nome}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
               </>
             ) : (
-              <Button variant="outline" className="h-20 w-20 rounded-full border-dashed border-cyan-500/30 text-cyan-400" onClick={() => setModalTimeSlot('B')}>
+              <Button variant="outline" className="h-20 w-20 rounded-full border-dashed border-[#273244] text-[#A3FF12]" onClick={() => setModalTimeSlot('B')}>
                 <Plus /> Time B
               </Button>
             )}
@@ -728,12 +728,12 @@ export const CampeonatoPartidaLivePage = () => {
 
         {/* Lista de jogadores */}
         <div className="flex-1 grid grid-cols-2 gap-2 sm:gap-4 overflow-hidden min-h-0 px-1 sm:px-2">
-          <div className="bg-[#0d1f35]/50 backdrop-blur-sm rounded-xl p-2 overflow-y-auto border border-cyan-500/10">
+          <div className="bg-[#1C2635]/50 backdrop-blur-sm rounded-xl p-2 overflow-y-auto border border-[#273244]/60">
             {store.timeA?.jogadores.map((j: any) => {
               const golsJogador = store.eventos.filter(e => e.tipo === 'gol' && e.jogador_id === j.id).length;
               return (
                 <div key={j.id} className={cn(
-                  "flex items-center justify-between p-2 mb-2 rounded-lg bg-[#0a1628]/80 border border-cyan-500/10 shadow-sm",
+                  "flex items-center justify-between p-2 mb-2 rounded-lg bg-[#111722]/80 border border-[#273244]/60 shadow-sm",
                   !store.isRunning && "opacity-70"
                 )}>
                   <button 
@@ -774,7 +774,7 @@ export const CampeonatoPartidaLivePage = () => {
                     <Button size="icon" variant="ghost" className="h-6 w-6 text-red-400 hover:bg-red-500/10" onClick={() => removeUltimoEventoDoJogador(j.id)}>
                       <Minus size={14} />
                     </Button>
-                    <span className="font-mono text-sm w-4 text-center text-cyan-400">{golsJogador}</span>
+                    <span className="font-mono text-sm w-4 text-center text-[#A3FF12]">{golsJogador}</span>
                     <Button size="icon" className="h-6 w-6 bg-emerald-600 hover:bg-emerald-700" onClick={() => handleGolClick(j, store.timeA!.numero)}>
                       <Plus size={14} />
                     </Button>
@@ -783,12 +783,12 @@ export const CampeonatoPartidaLivePage = () => {
               );
             })}
           </div>
-          <div className="bg-[#0d1f35]/50 backdrop-blur-sm rounded-xl p-2 overflow-y-auto border border-cyan-500/10">
+          <div className="bg-[#1C2635]/50 backdrop-blur-sm rounded-xl p-2 overflow-y-auto border border-[#273244]/60">
             {store.timeB?.jogadores.map((j: any) => {
               const golsJogador = store.eventos.filter(e => e.tipo === 'gol' && e.jogador_id === j.id).length;
               return (
                 <div key={j.id} className={cn(
-                  "flex items-center justify-between p-2 mb-2 rounded-lg bg-[#0a1628]/80 border border-cyan-500/10 shadow-sm",
+                  "flex items-center justify-between p-2 mb-2 rounded-lg bg-[#111722]/80 border border-[#273244]/60 shadow-sm",
                   !store.isRunning && "opacity-70"
                 )}>
                   <button 
@@ -829,7 +829,7 @@ export const CampeonatoPartidaLivePage = () => {
                     <Button size="icon" variant="ghost" className="h-6 w-6 text-red-400 hover:bg-red-500/10" onClick={() => removeUltimoEventoDoJogador(j.id)}>
                       <Minus size={14} />
                     </Button>
-                    <span className="font-mono text-sm w-4 text-center text-cyan-400">{golsJogador}</span>
+                    <span className="font-mono text-sm w-4 text-center text-[#A3FF12]">{golsJogador}</span>
                     <Button size="icon" className="h-6 w-6 bg-emerald-600 hover:bg-emerald-700" onClick={() => handleGolClick(j, store.timeB!.numero)}>
                       <Plus size={14} />
                     </Button>
@@ -842,7 +842,7 @@ export const CampeonatoPartidaLivePage = () => {
 
         {/* Histórico de eventos */}
         {store.eventos.length > 0 && (
-          <div className="h-20 sm:h-24 bg-black/60 backdrop-blur-md rounded-xl p-1.5 sm:p-2 mx-1 sm:mx-2 mb-2 overflow-y-auto text-xs space-y-1 border border-cyan-500/10">
+          <div className="h-20 sm:h-24 bg-black/60 backdrop-blur-md rounded-xl p-1.5 sm:p-2 mx-1 sm:mx-2 mb-2 overflow-y-auto text-xs space-y-1 border border-[#273244]/60">
             {store.eventos.slice().reverse().map((e) => {
               let textoAssistencia = "";
               if (e.assist_por) {
@@ -859,7 +859,7 @@ export const CampeonatoPartidaLivePage = () => {
               const corCartao = e.tipo === 'cartao_amarelo' ? 'bg-yellow-400' : e.tipo === 'cartao_azul' ? 'bg-blue-500' : 'bg-red-500';
 
               return (
-                <div key={e.id} className="flex justify-between items-center text-cyan-100/60 hover:bg-white/5 p-1 rounded group">
+                <div key={e.id} className="flex justify-between items-center text-[#9AA7B8] hover:bg-white/5 p-1 rounded group">
                   <div className="flex gap-2 items-center truncate">
                     <span className={e.tipo === 'gol_contra' ? "text-red-400" : "text-white flex items-center gap-1"}>
                       {isCartao ? (
@@ -867,12 +867,12 @@ export const CampeonatoPartidaLivePage = () => {
                       ) : (
                          "⚽"
                       )} 
-                      {e.nome_jogador} <span className="text-cyan-100/40">({e.time_id === store.timeA?.numero ? store.timeA?.nome : store.timeB?.nome})</span>
-                      {!isCartao && <span className="text-cyan-400 font-medium">{textoAssistencia}</span>}
+                      {e.nome_jogador} <span className="text-[#9AA7B8]/70">({e.time_id === store.timeA?.numero ? store.timeA?.nome : store.timeB?.nome})</span>
+                      {!isCartao && <span className="text-[#A3FF12] font-medium">{textoAssistencia}</span>}
                     </span>
                   </div>
                   <div className="flex gap-2 items-center flex-shrink-0">
-                    <span className="text-cyan-100/40">{e.tempo}</span>
+                    <span className="text-[#9AA7B8]/70">{e.tempo}</span>
                     <button onClick={() => removerEventoPorId(e.id)} className="text-red-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">
                       <Trash2 size={14} />
                     </button>
@@ -888,7 +888,7 @@ export const CampeonatoPartidaLivePage = () => {
           <Button
             variant="ghost"
             size="sm"
-            className="text-xs text-cyan-100/40 hover:text-red-400 hover:bg-red-500/10"
+            className="text-xs text-[#9AA7B8]/70 hover:text-red-400 hover:bg-red-500/10"
             onClick={() => setShowConfirmacao({ isOpen: true, tipo: 'finalizar-rodada' })}
             disabled={store.isRunning || finalizarRodadaMutation.isPending}
           >
@@ -913,7 +913,7 @@ export const CampeonatoPartidaLivePage = () => {
       />
       
       <Dialog open={modalGolContra.isOpen} onOpenChange={() => setModalGolContra({ isOpen: false, timeQueMarcou: 'time1' })}>
-        <DialogContent className="max-w-xs bg-[#0a1628] border-red-500/30">
+        <DialogContent className="max-w-xs bg-[#111722] border-red-500/30">
           <DialogHeader>
             <DialogTitle className="text-red-400">Quem fez Gol Contra?</DialogTitle>
             <DialogDescription className="sr-only">Selecionar jogador</DialogDescription>

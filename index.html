@@ -13,20 +13,20 @@
     <link rel="manifest" href="./public/manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Oswald:wght@400;700&family=Roboto:wght@400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700&family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800;900&family=Oswald:wght@400;700&family=Roboto:wght@400;500;700&display=swap"
       rel="stylesheet"
     />
     <meta
       http-equiv="Content-Security-Policy"
       content="
       default-src 'self';
-      script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.readyplayer.me https://readyplayer.me blob:;
+      script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://*.readyplayer.me https://readyplayer.me blob:;
       style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
       font-src 'self' https://fonts.gstatic.com;
       img-src 'self' data: blob: https: http:;
-      connect-src 'self' blob: data: http: https: wss://*.readyplayer.me;
+      connect-src 'self' blob: data: http: https: https://cdn.jsdelivr.net wss://*.readyplayer.me;
       frame-src 'self' https://*.readyplayer.me https://readyplayer.me;
-      worker-src 'self' blob:;
+      worker-src 'self' blob: https://cdn.jsdelivr.net;
       child-src 'self' blob: https://*.readyplayer.me https://readyplayer.me;
       media-src 'self' blob: data:;
     "

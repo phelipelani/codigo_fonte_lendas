@@ -18,7 +18,7 @@ export function PlayerHero({ jogador, rankingGeral, aproveitamento }: PlayerHero
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="rounded-3xl border border-border/30 bg-gradient-to-br from-surface to-[#0a1526] p-4 md:p-8 flex flex-col md:flex-row md:items-center gap-6 relative overflow-hidden shadow-2xl"
+      className="rounded-3xl border border-[#273244] bg-[#111722]/95 p-4 md:p-8 flex flex-col md:flex-row md:items-center gap-6 relative overflow-hidden shadow-2xl"
     >
       {/* Efeito Glow de fundo */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none opacity-20">
@@ -28,7 +28,7 @@ export function PlayerHero({ jogador, rankingGeral, aproveitamento }: PlayerHero
       <div className="flex items-center gap-4 md:gap-8 z-10 w-full md:w-auto">
         {/* Avatar Circular com Neon */}
         <div className="relative flex-shrink-0 mx-auto md:mx-0">
-          <div className="w-24 h-24 md:w-32 md:h-32 rounded-full border-[3px] border-cyan-400 overflow-hidden shadow-[0_0_20px_rgba(34,211,238,0.3)] relative bg-surfaceElevated">
+          <div className="w-24 h-24 md:w-32 md:h-32 rounded-full border-[3px] border-[#FF087F] overflow-hidden shadow-[0_0_20px_rgba(255,8,127,0.3)] relative bg-surfaceElevated">
             {jogador.foto_url ? (
               <img src={jogador.foto_url} alt={jogador.nome} className="w-full h-full object-cover" />
             ) : (
@@ -39,11 +39,11 @@ export function PlayerHero({ jogador, rankingGeral, aproveitamento }: PlayerHero
 
         {/* Nome, Overall e Posição (Mobile fica empilhado ou do lado se couber) */}
         <div className="flex-1 flex flex-col justify-center">
-          <h1 className="text-2xl md:text-4xl font-black text-white leading-tight">
+          <h1 className="text-2xl md:text-4xl font-sport font-black text-white leading-tight">
             {jogador.nome}
           </h1>
           <div className="flex items-center gap-3 mt-2">
-            <div className="bg-cyan-500/20 border border-cyan-500 text-cyan-400 font-black px-3 py-1 rounded-full text-sm md:text-base flex items-center gap-1.5 shadow-[0_0_10px_rgba(34,211,238,0.2)]">
+            <div className="bg-[#FF087F]/20 border border-[#FF087F] text-[#FF087F] font-black px-3 py-1 rounded-full text-sm md:text-base flex items-center gap-1.5 shadow-[0_0_10px_rgba(34,211,238,0.2)]">
               <span className="text-[10px] uppercase text-cyan-200">OVR</span> {overall}
             </div>
             <div className="text-xs md:text-sm text-textMuted uppercase font-bold tracking-wider px-2 border-l border-border/50">
@@ -88,7 +88,7 @@ export function PlayerHero({ jogador, rankingGeral, aproveitamento }: PlayerHero
         {/* Aproveitamento */}
         <div className="flex flex-col items-center justify-center text-center">
           <span className="text-[9px] md:text-[10px] font-bold text-cyan-500 uppercase tracking-widest mb-1">Aproveitamento</span>
-          <span className="text-3xl md:text-4xl font-black text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.3)]">
+          <span className="text-3xl md:text-4xl font-black text-cyan-400 drop-shadow-[0_0_8px_rgba(255,8,127,0.3)]">
             {aproveitamento}%
           </span>
           {rankingGeral?.pontos_total > 0 && (

@@ -67,7 +67,7 @@ const SelecaoTimes = ({
   if (loadingTimes) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="w-8 h-8 animate-spin text-cyan-400" />
+        <Loader2 className="w-8 h-8 animate-spin text-[#A3FF12]" />
       </div>
     );
   }
@@ -83,7 +83,7 @@ const SelecaoTimes = ({
       <div className="flex items-center justify-between">
         <button
           onClick={onVoltar}
-          className="flex items-center gap-2 text-cyan-100/50 hover:text-cyan-400 transition-colors"
+          className="flex items-center gap-2 text-[#9AA7B8] hover:text-[#A3FF12] transition-colors"
         >
           <ArrowLeft size={18} /> Voltar
         </button>
@@ -92,7 +92,7 @@ const SelecaoTimes = ({
             'px-3 py-1 rounded-full text-sm font-bold',
             podeConfirmar
               ? 'bg-emerald-500/20 text-emerald-400'
-              : 'bg-cyan-500/20 text-cyan-400'
+              : 'bg-cyan-500/20 text-[#A3FF12]'
           )}
         >
           {timesSelecionados.length} / {numTimesNecessarios}
@@ -105,7 +105,7 @@ const SelecaoTimes = ({
           <Users className="text-purple-400" />
           Selecionar Times
         </h2>
-        <p className="text-cyan-100/50 mt-2">
+        <p className="text-[#9AA7B8] mt-2">
           Escolha {numTimesNecessarios} times para participar do campeonato
         </p>
       </div>
@@ -146,8 +146,8 @@ const SelecaoTimes = ({
                 isSelected
                   ? 'border-emerald-500 bg-emerald-500/10 shadow-lg shadow-emerald-500/20'
                   : canSelect
-                  ? 'border-cyan-500/20 bg-[#0d1f35]/30 hover:border-cyan-500/40'
-                  : 'border-cyan-500/10 bg-[#0d1f35]/20 opacity-50 cursor-not-allowed'
+                  ? 'border-[#273244] bg-[#1C2635] hover:border-[#FF087F]/40'
+                  : 'border-[#273244]/60 bg-[#1C2635]/50 opacity-50 cursor-not-allowed'
               )}
             >
               {isSelected && (
@@ -172,7 +172,7 @@ const SelecaoTimes = ({
                     <span
                       className={cn(
                         'text-xl font-bold',
-                        isSelected ? 'text-emerald-400' : 'text-cyan-400'
+                        isSelected ? 'text-emerald-400' : 'text-[#A3FF12]'
                       )}
                     >
                       {time.nome.substring(0, 2).toUpperCase()}
@@ -195,8 +195,8 @@ const SelecaoTimes = ({
 
       {/* Tags dos selecionados */}
       {timesSelecionados.length > 0 && (
-        <div className="p-4 rounded-xl bg-[#0d1f35]/50 border border-cyan-500/20">
-          <h4 className="text-xs text-cyan-100/50 uppercase font-bold mb-3">Times Selecionados</h4>
+        <div className="p-4 rounded-xl bg-[#0d1f35]/50 border border-[#273244]">
+          <h4 className="text-xs text-[#9AA7B8] uppercase font-bold mb-3">Times Selecionados</h4>
           <div className="flex flex-wrap gap-2">
             {timesSelecionados.map((timeId) => {
               const time = times?.find((t) => t.id === timeId);
@@ -226,7 +226,7 @@ const SelecaoTimes = ({
           'w-full h-12 font-bold',
           podeConfirmar
             ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white'
-            : 'bg-cyan-500/20 text-cyan-100/50 cursor-not-allowed'
+            : 'bg-cyan-500/20 text-[#9AA7B8] cursor-not-allowed'
         )}
       >
         {isLoading ? (
@@ -323,7 +323,7 @@ export function CampeonatoCreatePage() {
             onClick={() =>
               step === 'selecao' ? setStep('form') : navigate('/campeonatos')
             }
-            className="flex items-center gap-2 text-cyan-100/50 hover:text-cyan-400 transition-colors mb-4"
+            className="flex items-center gap-2 text-[#9AA7B8] hover:text-[#A3FF12] transition-colors mb-4"
           >
             <ArrowLeft size={18} />
             {step === 'selecao' ? 'Voltar ao Formulário' : 'Voltar'}
@@ -341,7 +341,7 @@ export function CampeonatoCreatePage() {
             <div
               className={cn(
                 'flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-all',
-                step === 'form' ? 'bg-cyan-500 text-white' : 'bg-cyan-500/20 text-cyan-400'
+                step === 'form' ? 'bg-cyan-500 text-white' : 'bg-cyan-500/20 text-[#A3FF12]'
               )}
             >
               <span className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs">1</span>

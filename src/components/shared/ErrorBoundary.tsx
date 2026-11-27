@@ -47,31 +47,26 @@ export class ErrorBoundary extends React.Component<
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    // Erros de chunk = deploy novo. Recarrega silenciosamente uma vez.
-    if (isChunkError(error) && typeof window !== "undefined") {
+    // Erros de chunk = deploy novo. Recarrega silenciosamente no máximo uma vez apenas em PROD.
+    // Em DEV, NUNCA recarrega automaticamente para evitar loops de refresh.
+    if (!import.meta.env.DEV && isChunkError(error) && typeof window !== "undefined") {
       try {
-        const alreadyReloaded =
-          sessionStorage.getItem(RELOAD_FLAG_KEY) === "1";
-        if (!alreadyReloaded) {
-          sessionStorage.setItem(RELOAD_FLAG_KEY, "1");
-          // location.reload tem que rodar fora do ciclo de render
+        const lastReload = sessionStorage.getItem(RELOAD_FLAG_KEY);
+        const now = Date.now();
+        if (!lastReload || now - Number(lastReload) > 15000) {
+          sessionStorage.setItem(RELOAD_FLAG_KEY, String(now));
           setTimeout(() => window.location.reload(), 0);
           return { hasError: true, error: null };
         }
       } catch {
-        /* sessionStorage indisponível — segue pro fallback normal */
+        /* sessionStorage indisponível */
       }
     }
     return { hasError: true, error };
   }
 
   componentDidMount() {
-    // Limpa o flag em mount bem-sucedido.
-    try {
-      sessionStorage.removeItem(RELOAD_FLAG_KEY);
-    } catch {
-      /* ignore */
-    }
+    // Mantém proteção de reload sem loop em dev
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {

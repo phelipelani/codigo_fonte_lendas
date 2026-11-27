@@ -115,16 +115,16 @@ export function ResetPasswordPage() {
         transition={{ duration: 0.8, ease: 'easeOut' }}
         className="relative z-10 w-full max-w-md"
       >
-        <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-cyan-500/20 via-teal-500/20 to-cyan-500/20 blur-xl opacity-60" />
+        <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-[#FF087F]/20 via-[#A3FF12]/10 to-[#FF087F]/20 blur-xl opacity-60" />
 
-        <div className="relative rounded-2xl border border-cyan-500/20 bg-[#0a1628]/80 backdrop-blur-xl p-8 shadow-2xl md:p-10">
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
+        <div className="relative rounded-2xl border border-brandBorder bg-[#080B12]/85 backdrop-blur-xl p-8 shadow-2xl md:p-10">
+          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#FF087F]/50 to-transparent" />
 
           {!concluido ? (
             <>
               <Link
                 to="/login"
-                className="inline-flex items-center gap-2 text-cyan-400/60 hover:text-cyan-400 text-sm transition-colors mb-6"
+                className="inline-flex items-center gap-2 text-brandMuted hover:text-brandPink text-xs font-sport uppercase tracking-wider transition-colors mb-6"
               >
                 <ArrowLeft size={16} />
                 Voltar para login
@@ -137,15 +137,13 @@ export function ResetPasswordPage() {
                 transition={{ delay: 0.2, duration: 0.5 }}
                 className="mb-8 text-center"
               >
-                <div className="relative mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500/20 to-teal-600/20 border border-cyan-500/30">
-                  <Lock className="h-8 w-8 text-cyan-400" />
+                <div className="relative mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FF087F]/15 border border-[#FF087F]/30 shadow-[0_0_20px_rgba(255,8,127,0.2)]">
+                  <Lock className="h-8 w-8 text-[#FF087F]" />
                 </div>
-                <h1 className="mb-2 text-3xl font-black">
-                  <span className="bg-gradient-to-r from-cyan-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">
-                    Nova Senha
-                  </span>
+                <h1 className="mb-2 text-3xl font-black font-sport uppercase tracking-wider text-textPrimary">
+                  Nova Senha
                 </h1>
-                <p className="text-cyan-100/50 text-sm">
+                <p className="text-brandMuted text-xs sm:text-sm font-sans">
                   Digite e confirme sua nova senha abaixo.
                 </p>
               </motion.div>
@@ -159,12 +157,12 @@ export function ResetPasswordPage() {
                     name="password"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-cyan-100/70 font-medium text-sm">
+                        <FormLabel className="text-textSecondary font-sans font-medium text-xs uppercase tracking-wider">
                           Nova Senha
                         </FormLabel>
                         <FormControl>
                           <div className="relative group">
-                            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-cyan-400/50 group-focus-within:text-cyan-400 transition-colors">
+                            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brandMuted group-focus-within:text-brandPink transition-colors">
                               <Lock size={18} />
                             </div>
                             <Input
@@ -172,21 +170,21 @@ export function ResetPasswordPage() {
                               placeholder="••••••••"
                               autoComplete="new-password"
                               disabled={isSubmitting}
-                              className="pl-10 pr-12 h-12 bg-[#0d1f35]/50 border-cyan-500/20 text-white placeholder:text-cyan-100/30
-                                focus:border-cyan-400/50 focus:bg-[#0d1f35]/70 focus:ring-2 focus:ring-cyan-500/20
-                                transition-all duration-300 rounded-xl"
+                              className="pl-11 pr-12 h-12 bg-[#111722]/90 border-brandBorder text-textPrimary placeholder:text-brandMuted
+                                focus:border-brandPink focus:bg-[#111722] focus:ring-2 focus:ring-brandPink/25
+                                transition-all duration-200 rounded-xl"
                               {...field}
                             />
                             <button
                               type="button"
                               onClick={() => setShowPassword(!showPassword)}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-cyan-400/50 hover:text-cyan-400 transition-colors"
+                              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-brandMuted hover:text-textPrimary transition-colors"
                             >
                               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                             </button>
                           </div>
                         </FormControl>
-                        <FormMessage className="text-xs text-red-400" />
+                        <FormMessage className="text-xs text-danger" />
                       </FormItem>
                     )}
                   />
@@ -197,12 +195,12 @@ export function ResetPasswordPage() {
                     name="confirmPassword"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-cyan-100/70 font-medium text-sm">
+                        <FormLabel className="text-textSecondary font-sans font-medium text-xs uppercase tracking-wider">
                           Confirmar Senha
                         </FormLabel>
                         <FormControl>
                           <div className="relative group">
-                            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-cyan-400/50 group-focus-within:text-cyan-400 transition-colors">
+                            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brandMuted group-focus-within:text-brandPink transition-colors">
                               <Lock size={18} />
                             </div>
                             <Input
@@ -210,21 +208,21 @@ export function ResetPasswordPage() {
                               placeholder="••••••••"
                               autoComplete="new-password"
                               disabled={isSubmitting}
-                              className="pl-10 pr-12 h-12 bg-[#0d1f35]/50 border-cyan-500/20 text-white placeholder:text-cyan-100/30
-                                focus:border-cyan-400/50 focus:bg-[#0d1f35]/70 focus:ring-2 focus:ring-cyan-500/20
-                                transition-all duration-300 rounded-xl"
+                              className="pl-11 pr-12 h-12 bg-[#111722]/90 border-brandBorder text-textPrimary placeholder:text-brandMuted
+                                focus:border-brandPink focus:bg-[#111722] focus:ring-2 focus:ring-brandPink/25
+                                transition-all duration-200 rounded-xl"
                               {...field}
                             />
                             <button
                               type="button"
                               onClick={() => setShowConfirm(!showConfirm)}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-cyan-400/50 hover:text-cyan-400 transition-colors"
+                              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-brandMuted hover:text-textPrimary transition-colors"
                             >
                               {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
                             </button>
                           </div>
                         </FormControl>
-                        <FormMessage className="text-xs text-red-400" />
+                        <FormMessage className="text-xs text-danger" />
                       </FormItem>
                     )}
                   />
@@ -233,10 +231,8 @@ export function ResetPasswordPage() {
                     <Button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full h-12 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500
-                        text-white font-bold rounded-xl shadow-lg shadow-cyan-500/25
-                        border border-cyan-400/20 transition-all duration-300
-                        disabled:opacity-50 disabled:cursor-not-allowed"
+                      variant="neonPink"
+                      className="w-full h-12"
                     >
                       {isSubmitting ? (
                         <span className="flex items-center justify-center gap-2">
@@ -259,27 +255,25 @@ export function ResetPasswordPage() {
               className="text-center py-4"
             >
               <motion.div
-                className="relative mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-emerald-500/10 border border-emerald-500/30"
+                className="relative mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-success/15 border border-success/30 shadow-[0_0_20px_rgba(34,197,94,0.2)]"
                 animate={{ scale: [1, 1.05, 1] }}
                 transition={{ duration: 2, repeat: Infinity }}
               >
-                <CheckCircle2 className="h-10 w-10 text-emerald-400" />
+                <CheckCircle2 className="h-10 w-10 text-success" />
               </motion.div>
-              <h2 className="mb-3 text-2xl font-black">
-                <span className="bg-gradient-to-r from-emerald-300 to-teal-300 bg-clip-text text-transparent">
-                  Senha redefinida!
-                </span>
+              <h2 className="mb-3 text-2xl font-black font-sport uppercase tracking-wider text-textPrimary">
+                Senha redefinida!
               </h2>
-              <p className="text-cyan-100/50 text-sm mb-2">
+              <p className="text-brandMuted text-xs sm:text-sm font-sans mb-2">
                 Sua senha foi alterada com sucesso.
               </p>
-              <p className="text-cyan-100/30 text-xs">
+              <p className="text-brandMuted/70 text-xs font-sans">
                 Redirecionando para o login...
               </p>
             </motion.div>
           )}
 
-          <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/20 to-transparent" />
+          <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#FF087F]/30 to-transparent" />
         </div>
       </motion.div>
     </div>

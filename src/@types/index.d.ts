@@ -171,7 +171,13 @@ export interface Time {
   logo_url?: string | null;
   logoUrl?: string | null;
   criadoEm?: string | null;
+  capitao_id?: number | null;
   nome_capitao?: string | null;
+  foto_capitao?: string | null;
+  total_jogadores?: number;
+  copas?: number;
+  ligas?: number;
+  titulos?: number;
   jogadores?: JogadorNoTime[];
 }
 

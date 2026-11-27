@@ -3,17 +3,16 @@ import { useMutation } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-
-import api from "@/api"; // Nosso cliente Axios centralizado
+import api from "@/api";
 import { useAuthStore } from "@/store/useAuthStore";
 import { Usuario } from "@/@types";
-import { LoginSchema } from "@/utils/schemas";
-import { getApiErrorMessage } from "@/utils/errorHandling";
 
-// 1. Define o que a API do backend espera
-type LoginPayload = Zod.infer<typeof LoginSchema>;
+interface LoginInput {
+  login: string;
+  password: string;
+  rememberMe?: boolean;
+}
 
-// 2. Define o que a API do backend retorna
 type LoginResponse = {
   message: string;
   token: string;
@@ -27,25 +26,19 @@ type LoginResponse = {
   };
 };
 
-// 3. A função que realmente chama a API
-const loginUser = async (credentials: LoginPayload): Promise<LoginResponse> => {
-  const { data } = await api.post("/auth/login", credentials);
-  return data;
-};
 export const useGoogleCallbackToken = () => {
   const navigate = useNavigate();
   const loginAction = useAuthStore((state) => state.login);
 
   const processToken = (token: string) => {
     try {
-      // Decodifica o payload do JWT (sem verificar assinatura — só para ler os dados)
       const payload = JSON.parse(atob(token.split(".")[1]));
 
       const user: Usuario = {
         id: payload.userId,
         name: payload.username,
-        email: null,
-        role: payload.role,
+        email: payload.email ?? null,
+        role: payload.role === 'admin' ? 'admin' : 'user',
         fotoUrl: null,
         jogadorId: payload.jogadorId ?? null,
         jogador_id: payload.jogadorId ?? null,
@@ -62,17 +55,18 @@ export const useGoogleCallbackToken = () => {
   return { processToken };
 };
 
-// 4. O Hook (a "mágica" do React Query)
 export const useLogin = () => {
   const navigate = useNavigate();
   const loginAction = useAuthStore((state) => state.login);
 
-  return useMutation<
-    LoginResponse,
-    AxiosError<{ message: string }>,
-    LoginPayload
-  >({
-    mutationFn: loginUser,
+  return useMutation<LoginResponse, AxiosError<{ message?: string; error?: string }>, LoginInput>({
+    mutationFn: async (credentials) => {
+      const { data } = await api.post<LoginResponse>("/auth/login", {
+        login: credentials.login.trim(),
+        password: credentials.password,
+      });
+      return data;
+    },
     onSuccess: (data) => {
       const user: Usuario = {
         id: data.user.id,
@@ -83,13 +77,27 @@ export const useLogin = () => {
         jogadorId: data.user.jogadorId ?? null,
         jogador_id: data.user.jogadorId ?? null,
       };
+
       loginAction(data.token, user);
+      toast.success("Login realizado com sucesso! Entrando em campo...");
       navigate("/");
     },
     onError: (error) => {
-      const msg = getApiErrorMessage(error, "Erro ao tentar fazer login.");
-      toast.error(msg);
-      if (import.meta.env.DEV) console.error("Falha no login:", msg);
+      let message = "Erro ao tentar fazer login.";
+
+      if (error.response?.status === 401) {
+        message = "Credenciais inválidas. Verifique seu usuário e senha.";
+      } else if (error.response?.status === 429) {
+        message = "Muitas tentativas de login. Aguarde alguns minutos antes de tentar novamente.";
+      } else if (error.response?.data?.message) {
+        message = error.response.data.message;
+      } else if (error.response?.data?.error) {
+        message = error.response.data.error;
+      } else if (error.code === "ERR_NETWORK" || !error.response) {
+        message = "Erro de conexão com o servidor. Verifique sua conexão com a internet.";
+      }
+
+      toast.error(message);
     },
   });
 };

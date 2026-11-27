@@ -21,6 +21,11 @@ export type JogadorPresenca = {
   status?: StatusJogador;
   horario_resposta?: string | null;
   ordem?: number | null;
+  jogador_id?: number | null;
+  nome_oficial?: string | null;
+  nivel?: number | null;
+  foto_url?: string | null;
+  joga_recuado?: boolean | number;
 };
 
 export type Lista = {

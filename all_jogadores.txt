@@ -1,0 +1,64 @@
+id	nome
+49	Afranio
+2	Alan
+77	Alex
+129	Anderson 
+283	Andre B.
+10	André Borges
+79	Andrei
+39	Apolo
+8	Bigode
+281	Bora
+76	Caio
+95	cris
+85	Diego (amigo Luis)
+41	Diego Borges
+3	Dieguinho
+55	Diones
+84	Elvis
+43	Fabio
+250	Fernando
+284	G. Santana
+50	G.Ferreira
+264	Gabriel
+130	Gabriel (Santista)
+48	Gabriel S
+11	Gogo
+44	Guedes
+137	GUSTAVO
+169	Gustavo Vita
+249	Haniel
+265	Hector
+12	Higor
+40	Iago Castilho 
+121	Jardison
+280	Jardson
+124	João
+1	Lani
+38	Leandro
+134	Lincon
+82	Lucas
+135	Luiz
+45	Maranhão
+9	Marcelo
+54	Matheus
+285	Matheus (Vitinha)
+173	Matheus braga
+46	Michel
+51	Mike
+171	modelo
+52	Neco
+125	Pablo
+83	Paulo
+128	Pesão
+42	Rafael
+86	Tercin
+282	Teste
+53	Tiago
+166	Victor
+81	Victor Porte
+6	Wagner
+7	Wilian
+5	Xan
+47	Zé
+94	Zoio

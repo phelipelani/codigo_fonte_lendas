@@ -1,0 +1,22 @@
+{
+  "name": "futlendas/backend",
+  "description": "FutLendas SaaS — API REST Backend",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.2.0",
+    "ext-pdo": "*",
+    "ext-json": "*",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "FutLendas\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "FutLendas\\Tests\\": "tests/"
+    }
+  }
+}

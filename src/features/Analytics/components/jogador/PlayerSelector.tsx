@@ -39,17 +39,17 @@ export function PlayerSelector({ jogadorId, setJogadorId, jogadores }: PlayerSel
 
   return (
     <div className="w-full flex flex-col items-center justify-center mb-6 px-4">
-      <h2 className="text-[10px] md:text-xs font-bold text-cyan-500 mb-2 uppercase tracking-widest text-center">
+      <h2 className="text-[10px] md:text-xs font-bold text-[#FF087F] font-sport font-bold mb-2 uppercase tracking-widest text-center">
         Raio-X do Jogador
       </h2>
       
       {/* Trigger */}
       <button
         onClick={() => setOpen(true)}
-        className="w-full max-w-sm flex items-center justify-between p-2 pl-3 pr-4 bg-surfaceElevated/50 hover:bg-surfaceElevated/80 border border-border/50 rounded-full transition-colors group"
+        className="w-full max-w-sm flex items-center justify-between p-2 pl-3 pr-4 bg-[#111722]/90 hover:bg-[#1C2635] border border-[#273244] rounded-full transition-colors group"
       >
         <div className="flex items-center gap-3">
-          <Search size={16} className="text-cyan-400 group-hover:text-cyan-300 transition-colors" />
+          <Search size={16} className="text-[#FF087F] transition-colors" />
           {selectedPlayer ? (
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-full overflow-hidden border border-border bg-surface">

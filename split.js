@@ -1,0 +1,1 @@
+const fs = require('fs'); const bytes = fs.readFileSync('dist.zip'); const chunkSize = 1000000; for(let i=0; i<Math.ceil(bytes.length/chunkSize); i++) fs.writeFileSync('dist.part'+i, bytes.slice(i*chunkSize, (i+1)*chunkSize));

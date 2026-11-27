@@ -152,7 +152,7 @@ export const LeaguesRanking = memo(({ campeoes }: { campeoes: CampeaoTime[] }) =
   const hasData = displayData.length > 0;
 
   return (
-    <div className="w-full rounded-2xl border border-white/10 bg-[#0d1623] p-4 md:p-5 shadow-xl relative overflow-hidden flex flex-col justify-between">
+    <div className="w-full rounded-2xl border border-[#273244] bg-[#111722]/95 backdrop-blur-md p-4 md:p-5 shadow-xl relative overflow-hidden flex flex-col justify-between">
       {/* Background sutil */}
       <div className="absolute inset-0 bg-gradient-to-br from-amber-500/[0.03] to-transparent pointer-events-none" />
 
@@ -243,7 +243,7 @@ export const LeaguesRanking = memo(({ campeoes }: { campeoes: CampeaoTime[] }) =
                 {ligasCampeoes.map((time, idx) => (
                   <div
                     key={time.id}
-                    className="flex items-center justify-between p-3 rounded-xl bg-surfaceElevated/40 border border-white/5 hover:border-amber-400/30 transition-all"
+                    className="flex items-center justify-between p-3 rounded-xl bg-[#1C2635]/40 border border-white/5 hover:border-amber-400/30 transition-all"
                   >
                     <div className="flex items-center gap-3">
                       <span className={cn(

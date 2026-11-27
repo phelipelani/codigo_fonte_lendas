@@ -1,61 +1,47 @@
 // Arquivo: src/components/shared/PageTitle.tsx
-// Componente reutilizável para títulos de página com efeito dourado 3D
+// Componente oficial para títulos de página com tipografia esportiva Barlow Condensed
 import React from 'react';
 
 interface PageTitleProps {
   icon?: string; // path para ícone webp
   title: string;
   subtitle?: string;
+  badge?: string;
   children?: React.ReactNode; // ações à direita (botões, etc.)
 }
 
-const PageTitle = React.memo(function PageTitle({ icon, title, subtitle, children }: PageTitleProps) {
+const PageTitle = React.memo(function PageTitle({ icon, title, subtitle, badge, children }: PageTitleProps) {
   return (
     <header className="mb-6 sm:mb-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="flex items-center gap-2 sm:gap-3 mb-1">
+          {badge && (
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#FF087F] animate-pulse" />
+              <span className="text-[10px] font-sport font-bold uppercase tracking-[0.2em] text-[#FF087F]">
+                {badge}
+              </span>
+            </div>
+          )}
+          <h1 className="flex items-center gap-2.5 sm:gap-3.5">
             {icon && (
               <img
                 src={icon}
                 alt=""
-                className="w-8 h-8 sm:w-10 sm:h-10 drop-shadow-lg flex-shrink-0"
+                className="w-8 h-8 sm:w-10 sm:h-10 drop-shadow-md flex-shrink-0 object-contain"
               />
             )}
-            <span
-              className="relative text-2xl sm:text-3xl md:text-4xl uppercase tracking-wide"
-              style={{ fontFamily: "'Montserrat', Arial, sans-serif", fontWeight: 900 }}
-            >
-              <span
-                className="absolute inset-0"
-                style={{
-                  color: '#2a1b02',
-                  textShadow:
-                    '0px 1px 0px #4d3509, 0px 2px 0px #3f2a06, 0px 3px 0px #2a1b02, 0px 4px 6px rgba(0,0,0,0.7)',
-                }}
-                aria-hidden="true"
-              >
-                {title}
-              </span>
-              <span
-                className="relative"
-                style={{
-                  background:
-                    'linear-gradient(to bottom, #f5d76e 0%, #d4af37 30%, #aa771c 60%, #8b5a10 100%)',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
-                  backgroundClip: 'text',
-                }}
-              >
-                {title}
-              </span>
+            <span className="font-sport text-3xl sm:text-4xl md:text-[42px] font-black uppercase tracking-wide text-[#F4F6FA] leading-none">
+              {title}
             </span>
           </h1>
           {subtitle && (
-            <p className="text-cyan-100/50 text-xs sm:text-sm mt-1">{subtitle}</p>
+            <p className="font-sans text-xs sm:text-sm text-brandMuted mt-1.5 max-w-2xl leading-relaxed">
+              {subtitle}
+            </p>
           )}
         </div>
-        {children && <div className="flex items-center gap-2 flex-shrink-0">{children}</div>}
+        {children && <div className="flex items-center gap-2.5 flex-shrink-0 mt-2 sm:mt-0">{children}</div>}
       </div>
     </header>
   );

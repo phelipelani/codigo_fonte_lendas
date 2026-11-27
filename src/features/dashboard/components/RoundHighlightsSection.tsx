@@ -79,10 +79,10 @@ export const RoundHighlightsSection: React.FC<Props> = ({ destaques }) => {
     items.push({
       tipo: label,
       player: od,
-      badgeColor: 'bg-gradient-to-r from-cyan-400 to-blue-600 text-black',
-      border: 'border-cyan-500/30 hover:border-cyan-500/60',
-      bgGlow: 'from-cyan-500/10 via-[#0d1623] to-[#0d1623]',
-      ptsColor: 'text-cyan-400',
+      badgeColor: 'bg-gradient-to-r from-[#A3FF12] to-[#B5FF38] text-[#080B12] font-black',
+      border: 'border-[#A3FF12]/30 hover:border-[#A3FF12]/60',
+      bgGlow: 'from-[#A3FF12]/10 via-[#111722] to-[#111722]',
+      ptsColor: 'text-[#A3FF12]',
       defaultEmoji: '⭐',
     });
   });
@@ -90,19 +90,19 @@ export const RoundHighlightsSection: React.FC<Props> = ({ destaques }) => {
   if (items.length === 0) return null;
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#0d1623]/80 p-4 sm:p-6 shadow-xl flex flex-col h-full justify-between">
+    <div className="rounded-2xl border border-brandBorder bg-[#111722]/90 backdrop-blur-md p-4 sm:p-6 shadow-xl flex flex-col h-full justify-between">
       <div>
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <Star size={18} className="text-amber-400 fill-amber-400" />
-            <h3 className="text-sm sm:text-base font-black text-white uppercase tracking-wider">
+            <Star size={18} className="text-[#FF087F] fill-[#FF087F]" />
+            <h3 className="font-sport text-base sm:text-lg font-bold text-textPrimary uppercase tracking-wider">
               Destaques da Rodada
             </h3>
-            <span className="text-[10px] font-bold text-zinc-400 bg-zinc-800 px-2 py-0.5 rounded-full">
+            <span className="text-[10px] font-sport font-bold text-brandMuted bg-surfaceElevated border border-brandBorder px-2 py-0.5 rounded-full uppercase">
               {items.length} {items.length === 1 ? 'prêmio' : 'prêmios'}
             </span>
           </div>
-          <Link to="/analytics" className="text-xs font-bold text-zinc-400 hover:text-cyan-400 transition-colors">
+          <Link to="/analytics" className="text-xs font-sport uppercase tracking-wider font-bold text-brandMuted hover:text-brandPink transition-colors">
             Ver todos →
           </Link>
         </div>
@@ -126,7 +126,7 @@ export const RoundHighlightsSection: React.FC<Props> = ({ destaques }) => {
                   className={`relative overflow-hidden rounded-xl border ${item.border} bg-gradient-to-b ${item.bgGlow} p-3 flex flex-col items-center text-center group transition-all duration-300 shadow-md h-full justify-between`}
                 >
                   {/* Badge do Tipo */}
-                  <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${item.badgeColor} shadow-md mb-2 truncate max-w-full`}>
+                  <span className={`text-[9px] font-sport font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${item.badgeColor} shadow-md mb-2 truncate max-w-full`}>
                     {item.tipo}
                   </span>
 
@@ -146,16 +146,16 @@ export const RoundHighlightsSection: React.FC<Props> = ({ destaques }) => {
                   </div>
 
                   {/* Nome do Jogador */}
-                  <h4 className="font-black text-white text-xs sm:text-sm truncate max-w-full px-1 group-hover:text-cyan-300 transition-colors">
+                  <h4 className="font-sport font-bold text-textPrimary text-xs sm:text-sm uppercase tracking-wide truncate max-w-full px-1 group-hover:text-brandPink transition-colors">
                     {item.player.nome}
                   </h4>
 
                   {/* Pontuação */}
                   <div className="mt-1 flex items-baseline gap-1">
-                    <span className={`text-sm sm:text-base font-black ${item.ptsColor} font-mono`}>
+                    <span className={`font-sport text-base sm:text-lg font-black ${item.ptsColor}`}>
                       {ptsFormatted}
                     </span>
-                    <span className="text-[9px] font-bold text-zinc-400 uppercase">
+                    <span className="text-[9px] font-sport font-bold text-brandMuted uppercase tracking-wider">
                       PTS
                     </span>
                   </div>

@@ -42,7 +42,8 @@ const textVariants = {
 
 const navLinks = [
   { to: '/', icon: <NavIcon src={icDashboard} alt="Dashboard" />, label: 'Dashboard' },
-  { to: '/ligas', icon: <NavIcon src={icLigas} alt="Ligas" />, label: 'Ligas', adminOnly: true },
+  { to: '/vestiario', icon: <User size={22} />, label: 'Vestiário' },
+  { to: '/rachoes', icon: <NavIcon src={icLigas} alt="Rachões" />, label: 'Rachões' },
   { to: '/campeonatos', icon: <NavIcon src={icCampeonatos} alt="Campeonatos" />, label: 'Campeonatos' },
   { to: '/cartolendas', icon: <NavIcon src={icCartolendas} alt="Cartolendas" />, label: 'Cartolendas', highlight: true },
   { to: '/bets', icon: <Zap size={22} />, label: 'Lendas Bets', highlight: 'green' as const },
@@ -50,7 +51,7 @@ const navLinks = [
   { to: '/hall-da-fama', icon: <NavIcon src={icHallDaFama} alt="Hall da Fama" />, label: 'Hall da Fama' },
   { to: '/times', icon: <NavIcon src={icTimes} alt="Times" />, label: 'Times', adminOnly: true },
   { to: '/jogadores', icon: <NavIcon src={icJogadores} alt="Jogadores" />, label: 'Jogadores', adminOnly: true },
-  { to: '/analytics', icon: <NavIcon src={icEstatisticas} alt="Analytics" />, label: 'Analytics' },
+  { to: '/desempenho', icon: <NavIcon src={icEstatisticas} alt="Desempenho" />, label: 'Desempenho' },
   { to: '/racha', icon: <ClipboardList size={22} />, label: 'Racha' },
   { to: '/album', icon: <Images size={22} />, label: 'Álbum', highlight: 'pink' as const },
   { to: '/financeiro', icon: <Wallet size={22} />, label: 'Financeiro', adminOnly: true, highlight: 'green' as const },
@@ -90,12 +91,12 @@ export const Sidebar = () => {
           aria-label="Fechar menu"
           className={cn(
             "fixed top-4 left-4 z-[1100] rounded-xl p-2.5 transition-all duration-200",
-            "bg-[#0a1628]/80 backdrop-blur-md shadow-xl border border-cyan-500/20",
-            "hover:bg-[#0a1628] hover:border-cyan-500/40 hover:shadow-2xl",
+            "bg-[#080B12]/90 backdrop-blur-md shadow-xl border border-brandBorder",
+            "hover:bg-[#111722] hover:border-brandPink/40 hover:shadow-2xl",
             "active:scale-95 lg:hidden"
           )}
         >
-          <X size={22} className="text-cyan-100" />
+          <X size={22} className="text-[#F4F6FA]" />
         </button>
       )}
 
@@ -106,12 +107,12 @@ export const Sidebar = () => {
           aria-label="Expandir menu lateral"
           className={cn(
             "hidden lg:block fixed top-4 left-4 z-[1100] rounded-xl p-2.5 transition-all duration-200",
-            "bg-[#0a1628]/80 backdrop-blur-md shadow-xl border border-cyan-500/20",
-            "hover:bg-[#0a1628] hover:border-cyan-500/40 hover:shadow-2xl",
+            "bg-[#080B12]/90 backdrop-blur-md shadow-xl border border-brandBorder",
+            "hover:bg-[#111722] hover:border-brandPink/40 hover:shadow-2xl",
             "active:scale-95"
           )}
         >
-          <Menu size={22} className="text-cyan-100" />
+          <Menu size={22} className="text-[#F4F6FA]" />
         </button>
       )}
 
@@ -119,8 +120,8 @@ export const Sidebar = () => {
       <motion.nav
         className={cn(
           "fixed top-0 left-0 z-[1050] flex h-full max-h-screen flex-col",
-          "bg-[#0a1628]/90 backdrop-blur-xl border-r border-cyan-500/20",
-          "text-cyan-100/60 shadow-2xl transition-all duration-300 ease-in-out",
+          "bg-[#080B12]/95 backdrop-blur-xl border-r border-[#273244]",
+          "text-[#9AA7B8] shadow-2xl transition-all duration-300 ease-in-out",
           "overflow-hidden",
           isSidebarOpen ? "left-0 w-[280px]" : "-left-full w-[280px]",
           "lg:left-0 lg:shadow-none",
@@ -128,7 +129,7 @@ export const Sidebar = () => {
         )}
       >
         {/* Linha brilhante no topo */}
-        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
+        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#FF087F]/50 to-transparent" />
 
         <div className="flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar py-3 px-3">
           
@@ -138,15 +139,15 @@ export const Sidebar = () => {
               <Link 
                 to="/" 
                 className={cn(
-                  "group flex items-center gap-2 overflow-hidden rounded-xl p-2 transition-all duration-300",
-                  "hover:bg-cyan-500/10 border border-transparent hover:border-cyan-500/30",
+                  "group flex items-center gap-2.5 overflow-hidden rounded-xl p-2 transition-all duration-300",
+                  "hover:bg-[#1C2635] border border-transparent hover:border-[#273244]",
                   isSidebarCollapsed ? "w-full justify-center" : "flex-1"
                 )} 
                 onClick={() => setSidebarOpen(false)}
               >
                 <div className="relative flex-shrink-0">
-                  <div className="absolute inset-0 rounded-full bg-cyan-500/30 opacity-0 blur-xl transition-opacity duration-300 group-hover:opacity-70" />
-                  <img src={logoLendas} alt="Lendas Logo" className="relative h-8 w-auto drop-shadow-2xl transition-transform duration-300 group-hover:scale-110" />
+                  <div className="absolute inset-0 rounded-full bg-[#FF087F]/20 opacity-0 blur-lg transition-opacity duration-300 group-hover:opacity-100" />
+                  <img src={logoLendas} alt="FutLendas Logo" className="relative h-8 w-auto drop-shadow-xl transition-transform duration-300 group-hover:scale-105" />
                 </div>
                 <AnimatePresence>
                   {!isSidebarCollapsed && (
@@ -155,37 +156,38 @@ export const Sidebar = () => {
                       initial="hidden" 
                       animate="visible" 
                       exit="hidden" 
-                      className="bg-gradient-to-r from-cyan-300 via-teal-200 to-cyan-300 bg-clip-text font-display text-base font-bold text-transparent truncate"
+                      className="font-sport text-lg font-black tracking-wider text-[#F4F6FA] uppercase truncate"
                     >
-                      FutLendas
+                      Fut<span className="text-[#FF087F]">Lendas</span>
                     </motion.span>
                   )}
                 </AnimatePresence>
               </Link>
 
-              {/* LINK DE PERFIL */}
+              {/* LINK DE VESTIÁRIO */}
               <AnimatePresence>
                 {!isSidebarCollapsed && (
                   <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ duration: 0.2 }} className="flex-1">
                     <Link 
-                      to="/perfil" 
+                      to="/vestiario" 
                       onClick={() => setSidebarOpen(false)} 
-                      className="group relative flex w-full items-center gap-2 rounded-xl p-2 transition-all duration-200 hover:bg-cyan-500/10 border border-transparent hover:border-cyan-500/20"
+                      title="Meu Vestiário"
+                      className="group relative flex w-full items-center gap-2 rounded-xl p-2 transition-all duration-200 hover:bg-[#1C2635] border border-transparent hover:border-[#273244]"
                     >
                       <div className="relative flex-shrink-0">
-                        <div className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-cyan-500/30 bg-[#0d1f35] text-cyan-300 shadow-sm transition-all duration-200 group-hover:border-cyan-500/50 group-hover:scale-105">
-                          <User size={16} />
+                        <div className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-[#273244] bg-[#111722] text-[#F4F6FA] shadow-sm transition-all duration-200 group-hover:border-[#FF087F]/40 group-hover:scale-105">
+                          <User size={15} />
                         </div>
                         {user?.role === "admin" && (
-                          <div className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#0a1628] bg-gradient-to-br from-yellow-400 to-yellow-600 shadow-sm">
+                          <div className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#080B12] bg-gradient-to-br from-yellow-400 to-amber-600 shadow-sm">
                             <Crown size={8} className="text-white" fill="currentColor" />
                           </div>
                         )}
                       </div>
                       <div className="flex flex-col overflow-hidden min-w-0 flex-1">
-                        <span className="truncate font-semibold text-white text-xs leading-tight">{user?.username}</span>
-                        <span className="text-[9px] font-medium text-cyan-100/50 flex items-center gap-0.5 truncate leading-tight">
-                          {user?.role === "admin" ? <><Crown size={8} className="text-yellow-400 flex-shrink-0" />Admin</> : "Jogador"}
+                        <span className="truncate font-semibold text-[#F4F6FA] text-xs leading-tight font-sans">{user?.username}</span>
+                        <span className="text-[10px] font-medium text-[#9AA7B8] flex items-center gap-0.5 truncate leading-tight font-sport tracking-wider uppercase">
+                          {user?.role === "admin" ? <><Crown size={9} className="text-yellow-400 flex-shrink-0" />Admin</> : "Jogador"}
                         </span>
                       </div>
                     </Link>
@@ -197,14 +199,14 @@ export const Sidebar = () => {
                 <Link 
                   to="/perfil" 
                   onClick={() => setSidebarOpen(false)} 
-                  className="group relative flex w-full items-center justify-center rounded-lg p-2 transition-all duration-200 hover:bg-cyan-500/10 border border-transparent hover:border-cyan-500/20"
+                  className="group relative flex w-full items-center justify-center rounded-lg p-2 transition-all duration-200 hover:bg-[#1C2635] border border-transparent hover:border-[#273244]"
                 >
                   <div className="relative">
-                    <div className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-cyan-500/30 bg-[#0d1f35] text-cyan-300 shadow-sm transition-all duration-200 group-hover:border-cyan-500/50 group-hover:scale-105">
-                      <User size={16} />
+                    <div className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-[#273244] bg-[#111722] text-[#F4F6FA] shadow-sm transition-all duration-200 group-hover:border-[#FF087F]/40 group-hover:scale-105">
+                      <User size={15} />
                     </div>
                     {user?.role === "admin" && (
-                      <div className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#0a1628] bg-gradient-to-br from-yellow-400 to-yellow-600 shadow-sm">
+                      <div className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#080B12] bg-gradient-to-br from-yellow-400 to-amber-600 shadow-sm">
                         <Crown size={8} className="text-white" fill="currentColor" />
                       </div>
                     )}
@@ -214,10 +216,10 @@ export const Sidebar = () => {
             </div>
           </div>
 
-          <div className="mb-2 h-px bg-gradient-to-r from-transparent via-cyan-500/20 to-transparent flex-shrink-0" />
+          <div className="mb-2 h-px bg-gradient-to-r from-transparent via-[#273244] to-transparent flex-shrink-0" />
 
           {/* LINKS */}
-          <ul className="flex-1 list-none space-y-1.5 overflow-y-auto overflow-x-hidden pr-1 custom-scrollbar min-h-0">
+          <ul className="flex-1 list-none space-y-1 overflow-y-auto overflow-x-hidden pr-1 custom-scrollbar min-h-0">
             {navLinks.filter((link) => !link.adminOnly || isAdmin).map((link) => (
               <li key={link.to}>
                 <NavLink 
@@ -226,21 +228,23 @@ export const Sidebar = () => {
                   title={link.label} 
                   onClick={() => setSidebarOpen(false)} 
                   className={({ isActive }) => cn(
-                    "group relative flex items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl p-2.5 text-sm font-bold transition-all duration-300",
+                    "group relative flex items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl p-2.5 text-xs font-bold transition-all duration-200",
                     isSidebarCollapsed && "justify-center",
                     isActive 
-                      ? "bg-gradient-to-r from-cyan-600 to-teal-600 text-white shadow-lg shadow-cyan-500/30 scale-[1.02]" 
-                      : link.highlight
-                        ? "text-purple-300 hover:bg-purple-500/15 hover:text-purple-200 hover:scale-[1.02] active:scale-95 border border-purple-500/20"
-                        : "text-cyan-100/60 hover:bg-cyan-500/10 hover:text-cyan-100 hover:scale-[1.02] active:scale-95"
+                      ? "bg-gradient-to-r from-[#FF087F] to-[#FF2692] text-white shadow-lg shadow-[#FF087F]/30" 
+                      : link.highlight === 'green'
+                        ? "text-[#A3FF12] hover:bg-[#A3FF12]/10 hover:text-white border border-[#A3FF12]/20"
+                        : link.highlight === 'pink'
+                          ? "text-[#FF087F] hover:bg-[#FF087F]/10 hover:text-white border border-[#FF087F]/20"
+                          : "text-[#9AA7B8] hover:bg-[#1C2635] hover:text-[#F4F6FA]"
                   )}
                 >
-                  <span className={cn("relative z-10 flex-shrink-0 transition-transform duration-300 group-hover:scale-110", isSidebarCollapsed && "m-0")}>
+                  <span className={cn("relative z-10 flex-shrink-0 transition-transform duration-200 group-hover:scale-110", isSidebarCollapsed && "m-0")}>
                     {link.icon}
                   </span>
                   <AnimatePresence>
                     {!isSidebarCollapsed && (
-                      <motion.span variants={textVariants} initial="hidden" animate="visible" exit="hidden" className="relative z-10 uppercase tracking-wide text-xs" style={{ fontFamily: "'Montserrat', Arial, sans-serif", fontWeight: 800 }}>
+                      <motion.span variants={textVariants} initial="hidden" animate="visible" exit="hidden" className="relative z-10 uppercase font-sport tracking-wider text-xs">
                         {link.label}
                       </motion.span>
                     )}
@@ -250,7 +254,7 @@ export const Sidebar = () => {
             ))}
           </ul>
 
-          <div className="my-2 h-px bg-gradient-to-r from-transparent via-cyan-500/20 to-transparent flex-shrink-0" />
+          <div className="my-2 h-px bg-gradient-to-r from-transparent via-[#273244] to-transparent flex-shrink-0" />
 
           {/* FOOTER */}
           <div className="flex-shrink-0 space-y-1.5">
@@ -258,17 +262,17 @@ export const Sidebar = () => {
               variant="ghost" 
               onClick={handleLogout} 
               className={cn(
-                "group relative w-full justify-start gap-3 rounded-xl text-cyan-100/60 transition-all duration-300 h-9 p-2",
-                "hover:bg-red-500/10 hover:text-red-400 hover:scale-[1.02] border border-transparent hover:border-red-500/30 active:scale-95",
+                "group relative w-full justify-start gap-3 rounded-xl text-[#9AA7B8] transition-all duration-200 h-9 p-2 font-sport uppercase tracking-wider text-xs",
+                "hover:bg-red-500/10 hover:text-red-400 border border-transparent hover:border-red-500/30 active:scale-95",
                 isSidebarCollapsed && "justify-center"
               )}
             >
-              <span className={cn("flex-shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12", isSidebarCollapsed && "m-0")}>
-                <LogOut size={18} />
+              <span className={cn("flex-shrink-0 transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-12", isSidebarCollapsed && "m-0")}>
+                <LogOut size={17} />
               </span>
               <AnimatePresence>
                 {!isSidebarCollapsed && (
-                  <motion.span variants={textVariants} initial="hidden" animate="visible" exit="hidden" className="font-bold uppercase tracking-wide text-xs">
+                  <motion.span variants={textVariants} initial="hidden" animate="visible" exit="hidden">
                     Sair
                   </motion.span>
                 )}
@@ -280,10 +284,10 @@ export const Sidebar = () => {
                 variant="ghost" 
                 size="sm" 
                 onClick={toggleSidebarCollapse} 
-                className="hidden lg:flex w-full justify-center gap-2 text-cyan-100/40 transition-all duration-300 hover:text-cyan-300 hover:bg-cyan-500/10 rounded-xl border border-transparent hover:border-cyan-500/20 h-8"
+                className="hidden lg:flex w-full justify-center gap-2 text-[#9AA7B8]/60 transition-all duration-200 hover:text-[#F4F6FA] hover:bg-[#1C2635] rounded-xl border border-transparent hover:border-[#273244] h-8 font-sport uppercase tracking-wider"
               >
-                <ChevronLeft size={16} className="transition-transform duration-300 group-hover:-translate-x-1" />
-                <span className="text-[10px] font-bold uppercase tracking-wider">Recolher</span>
+                <ChevronLeft size={16} className="transition-transform duration-200 group-hover:-translate-x-1" />
+                <span className="text-[11px] font-bold">Recolher</span>
               </Button>
             )}
           </div>
@@ -300,7 +304,7 @@ export const Sidebar = () => {
             animate={{ opacity: 1 }} 
             exit={{ opacity: 0 }} 
             transition={{ duration: 0.2 }} 
-            className="fixed inset-0 z-[1040] bg-black/70 backdrop-blur-md lg:hidden" 
+            className="fixed inset-0 z-[1040] bg-black/75 backdrop-blur-sm lg:hidden" 
           />
         )}
       </AnimatePresence>
@@ -308,8 +312,8 @@ export const Sidebar = () => {
       <style>{`
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(6, 182, 212, 0.2); border-radius: 10px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(6, 182, 212, 0.4); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(39, 50, 68, 0.7); border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255, 8, 127, 0.5); }
       `}</style>
     </>
   );

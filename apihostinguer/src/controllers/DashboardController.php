@@ -4,16 +4,16 @@
  * Endpoint:
  *   GET /dashboard/overview
  *
- * Agrega todas as métricas e resumos necessários para o centro de comando da Dashboard:
+ * Agrega todas as m�tricas e resumos necess�rios para o centro de comando da Dashboard:
  * - totais (resumo global)
- * - campeonato_atual (informações da competição ativa, rodadas, líder)
- * - destaques (MVP, Pé de Rato, Artilheiro/Destaque da última rodada)
+ * - campeonato_atual (informa��es da competi��o ativa, rodadas, l�der)
+ * - destaques (MVP, P� de Rato, Artilheiro/Destaque da �ltima rodada)
  * - ultima_rodada (confrontos finalizados com placar e logos)
  * - momentos (maior goleada, jogo mais movimentado, etc.)
  * - tendencias (jogadores em alta e em queda na rodada)
  * - top_jogadores (Top 5 geral para resumo operacional)
- * - campeoes (dados prontos para o Hall dos Campeões)
- * - historia (legado histórico acumulado)
+ * - campeoes (dados prontos para o Hall dos Campe�es)
+ * - historia (legado hist�rico acumulado)
  */
 
 require_once __DIR__ . '/../services/StatsService.php';
@@ -39,12 +39,14 @@ class DashboardController
             $totalJogadores = (int)($totaisRaw['total_jogadores'] ?? 0);
             $mediaGols      = $totalJogos > 0 ? round($totalGols / $totalJogos, 1) : 0;
 
-            // 2. Campeonato Atual (Ativo)
+            // 2. Campeonato Atual (Ativo) - Somente campeonatos abertos/em andamento sem campe�o coroado
             $campAtivo = $this->db->fetchOne("
                 SELECT id, nome, formato, fase_atual, status
                 FROM campeonatos
-                WHERE status != 'finalizado' AND fase_atual != 'finalizada'
-                ORDER BY id DESC
+                WHERE status IN ('em_andamento', 'aberto')
+                  AND fase_atual NOT IN ('finalizada', 'finalizado', 'encerrado')
+                  AND time_campeao_id IS NULL
+                ORDER BY data DESC, id DESC
                 LIMIT 1
             ");
 
@@ -61,7 +63,7 @@ class DashboardController
 
                 $rodadaAtualNum = null;
                 if ($rodadaAberta) {
-                    // Descobre o índice da rodada
+                    // Descobre o �ndice da rodada
                     foreach ($todasRodadas as $idx => $r) {
                         if ((int)$r['id'] === (int)$rodadaAberta['id']) {
                             $rodadaAtualNum = $idx + 1;
@@ -77,7 +79,7 @@ class DashboardController
                     }
                 }
 
-                // Líder atual da competição (classificação por vitórias = 3, empates = 1)
+                // L�der atual da competi��o (classifica��o por vit�rias = 3, empates = 1)
                 $pV = 3;
                 $pE = 1;
                 $classif = $this->db->fetchAll("
@@ -108,7 +110,7 @@ class DashboardController
                     ];
                 }
 
-                // Quantidade de partidas concluídas na última rodada do campeonato
+                // Quantidade de partidas conclu�das na �ltima rodada do campeonato
                 $qtdJogosUltima = 0;
                 if ($ultimaFinalizadaCamp) {
                     $cntRow = $this->db->fetchOne("SELECT COUNT(*) as c FROM campeonato_partidas WHERE rodada_id = ? AND status = 'finalizada'", [(int)$ultimaFinalizadaCamp['id']]);
@@ -127,11 +129,116 @@ class DashboardController
                 ];
             }
 
-            // 3. Última Rodada Finalizada (com partidas e placares)
+            // Mem�ria Hist�rica: �ltimo Campeonato Encerrado
+            $ultimoCampRow = $this->db->fetchOne("
+                SELECT c.id, c.nome, c.formato, c.data, c.time_campeao_id,
+                       t.nome AS time_campeao_nome, t.logo_url AS time_campeao_logo
+                FROM campeonatos c
+                LEFT JOIN times t ON t.id = c.time_campeao_id
+                WHERE c.time_campeao_id IS NOT NULL OR c.status = 'finalizado' OR c.fase_atual LIKE 'finalizad%'
+                ORDER BY c.data DESC, c.id DESC
+                LIMIT 1
+            ");
+
+            $ultimoCampeonatoData = null;
+            if ($ultimoCampRow) {
+                $uId = (int)$ultimoCampRow['id'];
+
+                // Artilheiro da edi��o
+                $artilheiroCamp = $this->db->fetchOne("
+                    SELECT cp.valor AS gols, j.id, j.nome, j.foto_url
+                    FROM campeonato_premios cp
+                    JOIN jogadores j ON j.id = cp.jogador_id
+                    WHERE cp.campeonato_id = ? AND cp.tipo_premio = 'artilheiro'
+                    ORDER BY CAST(cp.valor AS UNSIGNED) DESC
+                    LIMIT 1
+                ", [$uId]);
+
+                if (!$artilheiroCamp) {
+                    $artilheiroStats = $this->stats->getArtilheiros($uId, 1);
+                    if (!empty($artilheiroStats)) {
+                        $artilheiroCamp = [
+                            'id' => (int)$artilheiroStats[0]['id'],
+                            'nome' => $artilheiroStats[0]['nome'],
+                            'foto_url' => $artilheiroStats[0]['foto_url'],
+                            'gols' => (int)$artilheiroStats[0]['gols'],
+                        ];
+                    }
+                }
+
+                // MVP da edi��o
+                $mvpCamp = $this->db->fetchOne("
+                    SELECT cp.valor AS total, j.id, j.nome, j.foto_url
+                    FROM campeonato_premios cp
+                    JOIN jogadores j ON j.id = cp.jogador_id
+                    WHERE cp.campeonato_id = ? AND cp.tipo_premio = 'mvp'
+                    ORDER BY CAST(cp.valor AS DECIMAL(10,2)) DESC
+                    LIMIT 1
+                ", [$uId]);
+
+                $ultimoCampeonatoData = [
+                    'id'           => $uId,
+                    'nome'         => $ultimoCampRow['nome'],
+                    'formato'      => $ultimoCampRow['formato'],
+                    'time_campeao' => $ultimoCampRow['time_campeao_id'] ? [
+                        'id'     => (int)$ultimoCampRow['time_campeao_id'],
+                        'nome'   => $ultimoCampRow['time_campeao_nome'],
+                        'escudo' => $ultimoCampRow['time_campeao_logo'],
+                    ] : null,
+                    'artilheiro'   => $artilheiroCamp ? [
+                        'id'       => (int)$artilheiroCamp['id'],
+                        'nome'     => $artilheiroCamp['nome'],
+                        'foto_url' => $artilheiroCamp['foto_url'],
+                        'gols'     => (int)($artilheiroCamp['gols'] ?? 0),
+                    ] : null,
+                    'mvp'          => $mvpCamp ? [
+                        'id'       => (int)$mvpCamp['id'],
+                        'nome'     => $mvpCamp['nome'],
+                        'foto_url' => $mvpCamp['foto_url'],
+                        'total'    => $mvpCamp['total'],
+                    ] : null,
+                ];
+            }
+
+            // Destaques Gerais do Racha (para per�odos entre campeonatos)
+            $artilheirosGeral = $this->stats->getArtilheiros(null, 1);
+            $artilheiroGeral = !empty($artilheirosGeral) ? [
+                'id'       => (int)$artilheirosGeral[0]['id'],
+                'nome'     => $artilheirosGeral[0]['nome'],
+                'foto_url' => $artilheirosGeral[0]['foto_url'],
+                'gols'     => (int)$artilheirosGeral[0]['gols'],
+                'jogos'    => (int)$artilheirosGeral[0]['jogos'],
+            ] : null;
+
+            $mvpsGeral = $this->stats->getPremiosRanking('mvp_rodada', 'rodada', 1);
+            $mvpGeral = !empty($mvpsGeral) ? [
+                'id'         => (int)$mvpsGeral[0]['id'],
+                'nome'       => $mvpsGeral[0]['nome'],
+                'foto_url'   => $mvpsGeral[0]['foto_url'],
+                'total_mvps' => (int)$mvpsGeral[0]['total'],
+            ] : null;
+
+            $garconsGeral = $this->stats->getGarcons(null, 1);
+            $garcomGeral = !empty($garconsGeral) ? [
+                'id'           => (int)$garconsGeral[0]['id'],
+                'nome'         => $garconsGeral[0]['nome'],
+                'foto_url'     => $garconsGeral[0]['foto_url'],
+                'assistencias' => (int)$garconsGeral[0]['assistencias'],
+                'jogos'        => (int)$garconsGeral[0]['jogos'],
+            ] : null;
+
+            $destaquesRachaData = [
+                'artilheiro' => $artilheiroGeral,
+                'mvp'        => $mvpGeral,
+                'garcom'     => $garcomGeral,
+            ];
+
+            // 3. �ltima Rodada Finalizada (com partidas e placares)
             $ultimaRodadaInfo = $this->db->fetchOne("
-                SELECT r.id, r.data, r.campeonato_id, c.nome AS campeonato_nome
+                SELECT r.id, r.data, r.campeonato_id,
+                       COALESCE(c.nome, CONCAT('Rachão #', r.id)) AS campeonato_nome
                 FROM rodadas r
-                JOIN campeonatos c ON c.id = r.campeonato_id
+                LEFT JOIN campeonatos c ON c.id = r.campeonato_id
                 WHERE r.status = 'finalizada'
                 ORDER BY r.data DESC, r.id DESC
                 LIMIT 1
@@ -151,11 +258,11 @@ class DashboardController
                         cp.placar_timeB AS placarB,
                         cp.status,
                         cp.duracao_segundos,
-                        tA.id AS timeA_id, tA.nome AS timeA_nome, tA.logo_url AS timeA_logo,
-                        tB.id AS timeB_id, tB.nome AS timeB_nome, tB.logo_url AS timeB_logo
+                        tA.id AS timeA_id, COALESCE(tA.nome, 'Time A') AS timeA_nome, tA.logo_url AS timeA_logo,
+                        tB.id AS timeB_id, COALESCE(tB.nome, 'Time B') AS timeB_nome, tB.logo_url AS timeB_logo
                     FROM campeonato_partidas cp
-                    JOIN times tA ON tA.id = cp.timeA_id
-                    JOIN times tB ON tB.id = cp.timeB_id
+                    LEFT JOIN times tA ON tA.id = cp.timeA_id
+                    LEFT JOIN times tB ON tB.id = cp.timeB_id
                     WHERE cp.rodada_id = ? AND cp.status = 'finalizada'
                     ORDER BY cp.id ASC
                 ", [$rid]);
@@ -179,7 +286,7 @@ class DashboardController
                     ];
                 }
 
-                // Cálculo dos Momentos da Rodada
+                // C�lculo dos Momentos da Rodada
                 if (!empty($partidasRows)) {
                     $maiorGoleadaPartida = null;
                     $maiorDif = -1;
@@ -208,7 +315,7 @@ class DashboardController
                     ];
                 }
 
-                // Tendências da Rodada: Pontos dos jogadores na rodada
+                // Tend�ncias da Rodada: Pontos dos jogadores na rodada
                 try {
                     $pontosRodada = $this->stats->getPontosRodada($rid);
                     if (!empty($pontosRodada)) {
@@ -221,7 +328,7 @@ class DashboardController
                                 'pontos' => (float)$a['pontos'],
                             ];
                         }
-                        // Pior pontuação (invertida)
+                        // Pior pontua��o (invertida)
                         $reversed = array_reverse($pontosRodada);
                         $queda = array_slice($reversed, 0, 3);
                         foreach ($queda as $q) {
@@ -238,10 +345,16 @@ class DashboardController
                 }
             }
 
-            // 4. Destaques da Rodada (Todos os MVPs, todos os Pés de Rato e outros prêmios da rodada)
+            // 4. Destaques da Rodada (Todos os MVPs, todos os P�s de Rato e outros pr�mios da rodada)
             $ridPremios = $ultimaRodadaInfo ? (int)$ultimaRodadaInfo['id'] : 0;
-            if (!$ridPremios) {
-                $rowR = $this->db->fetchOne("SELECT rodada_id FROM premios_rodada ORDER BY rodada_id DESC LIMIT 1");
+            if ($ridPremios > 0) {
+                $hasPremios = $this->db->fetchOne("SELECT 1 FROM premios_rodada WHERE rodada_id = ? LIMIT 1", [$ridPremios]);
+                if (!$hasPremios) {
+                    $rowR = $this->db->fetchOne("SELECT pr.rodada_id FROM premios_rodada pr JOIN rodadas r ON r.id = pr.rodada_id ORDER BY r.data DESC, r.id DESC LIMIT 1");
+                    $ridPremios = (int)($rowR['rodada_id'] ?? 0);
+                }
+            } else {
+                $rowR = $this->db->fetchOne("SELECT pr.rodada_id FROM premios_rodada pr JOIN rodadas r ON r.id = pr.rodada_id ORDER BY r.data DESC, r.id DESC LIMIT 1");
                 $ridPremios = (int)($rowR['rodada_id'] ?? 0);
             }
 
@@ -284,6 +397,7 @@ class DashboardController
             }
 
             $destaquesData = [
+                'rodada_id'        => $ridPremios,
                 'mvps'             => $mvpsList,
                 'pes_de_rato'      => $pesDeRatoList,
                 'outros_destaques' => $outrosDestaques,
@@ -293,7 +407,7 @@ class DashboardController
                 'jogador_rodada'   => $outrosDestaques[0] ?? null,
             ];
 
-            // 5. Top 5 Jogadores (Score Lendário com link para Analytics)
+            // 5. Top 5 Jogadores (Score Lend�rio com link para Analytics)
             $topScoreRaw = $this->stats->getScoreLendario(5);
             $topJogadores = array_map(function ($row) {
                 return [
@@ -306,7 +420,7 @@ class DashboardController
                 ];
             }, $topScoreRaw);
 
-            // 6. Ranking de Times - Campeões (Hall dos Campeões)
+            // 6. Ranking de Times - Campe�es (Hall dos Campe�es)
             $campeoesRaw = $this->db->fetchAll("
                 SELECT
                     t.id,
@@ -348,7 +462,7 @@ class DashboardController
                 ];
             }
 
-            // 7. História do FutLendas (Legado)
+            // 7. Hist�ria do FutLendas (Legado)
             $campsRealizados = (int)($this->db->fetchOne("SELECT COUNT(*) as c FROM campeonatos WHERE status = 'finalizado' OR time_campeao_id IS NOT NULL")['c'] ?? 0);
             $timesParticiparam = (int)($this->db->fetchOne("SELECT COUNT(DISTINCT time_id) as c FROM campeonato_times")['c'] ?? 0);
             $mvpsDistribuidos = (int)($this->db->fetchOne("SELECT COUNT(*) as c FROM premios_rodada WHERE tipo_premio = 'mvp_rodada'")['c'] ?? 0);
@@ -370,11 +484,15 @@ class DashboardController
                     'total_jogadores' => $totalJogadores,
                     'media_gols'      => $mediaGols,
                 ],
-                'campeonato_atual' => $campeonatoAtualData,
-                'destaques'        => $destaquesData,
+                'campeonato_atual'  => $campeonatoAtualData,
+                'destaques_racha'   => $destaquesRachaData,
+                'ultimo_campeonato' => $ultimoCampeonatoData,
+                'destaques'         => $destaquesData,
                 'ultima_rodada'    => [
                     'rodada_id'        => $ultimaRodadaInfo ? (int)$ultimaRodadaInfo['id'] : null,
                     'data'             => $ultimaRodadaInfo ? $ultimaRodadaInfo['data'] : null,
+                    'campeonato_id'    => $ultimaRodadaInfo && $ultimaRodadaInfo['campeonato_id'] ? (int)$ultimaRodadaInfo['campeonato_id'] : null,
+                    'is_rachao'        => empty($ultimaRodadaInfo['campeonato_id']),
                     'campeonato_nome'  => $ultimaRodadaInfo ? $ultimaRodadaInfo['campeonato_nome'] : null,
                     'partidas'         => $partidasUltimaRodada,
                 ],
@@ -383,7 +501,7 @@ class DashboardController
                 'top_jogadores'    => $topJogadores,
                 'campeoes'         => $campeoes,
                 'historia'         => $historia,
-            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
 
         } catch (\Throwable $e) {
             error_log('[dashboard/overview] ERROR: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());

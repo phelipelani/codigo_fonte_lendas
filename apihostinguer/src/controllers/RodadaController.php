@@ -38,6 +38,114 @@ require_once __DIR__ . '/../utils/CartolendaEventos.php';
 
 class RodadaController
 {
+
+    // =========================================================
+    // RACHÕES INDEPENDENTES
+    // =========================================================
+
+    public function createRachao(): void
+    {
+        $input = $this->json();
+        if (empty($input['data'])) throw new HttpError('Data é obrigatória.', 400);
+
+        $numTimes = isset($input['num_times']) ? (int)$input['num_times'] : 4;
+        $jogadoresPorTime = isset($input['jogadores_por_time']) ? (int)$input['jogadores_por_time'] : 5;
+        $configTimes = !empty($input['config_times']) ? (is_string($input['config_times']) ? $input['config_times'] : json_encode($input['config_times'], JSON_UNESCAPED_UNICODE)) : null;
+
+        $this->db->execute(
+            "INSERT INTO rodadas (data, status, num_times, jogadores_por_time, config_times) VALUES (?, 'aberta', ?, ?, ?)",
+            [$input['data'], $numTimes, $jogadoresPorTime, $configTimes]
+        );
+
+        $id = (int)$this->db->lastInsertId();
+        $rodada = $this->getRodadaOr404($id);
+
+        http_response_code(201);
+        echo json_encode($this->formatRodada($rodada), JSON_UNESCAPED_UNICODE);
+    }
+
+    public function listRachoes(): void
+    {
+        $sql = "
+            SELECT 
+                r.id,
+                r.data,
+                r.status,
+                r.num_times,
+                r.jogadores_por_time,
+                r.config_times,
+                r.liga_id,
+                r.campeonato_id,
+                COUNT(DISTINCT rj.jogador_id) AS total_participantes,
+                COUNT(DISTINCT rt.numero_time) AS total_times,
+                (SELECT COUNT(*) FROM campeonato_partidas cp WHERE cp.rodada_id = r.id) AS total_partidas_evento,
+                (SELECT COUNT(*) FROM campeonato_partidas cp WHERE cp.rodada_id = r.id AND cp.status = 'finalizada') AS total_partidas_finalizadas,
+                (SELECT COALESCE(SUM(cp.placar_timeA + cp.placar_timeB), 0) FROM campeonato_partidas cp WHERE cp.rodada_id = r.id AND cp.status = 'finalizada') AS total_gols
+            FROM rodadas r
+            LEFT JOIN rodada_jogadores rj ON rj.rodada_id = r.id
+            LEFT JOIN rodada_times rt ON rt.rodada_id = r.id
+            WHERE r.campeonato_id IS NULL AND (r.liga_id IS NULL OR r.liga_id = 0)
+            GROUP BY r.id, r.data, r.status, r.num_times, r.jogadores_por_time, r.config_times, r.liga_id, r.campeonato_id
+            ORDER BY r.data DESC, r.id DESC
+        ";
+        $rachoes = $this->db->fetchAll($sql);
+
+        $result = array_map(function($r) {
+            $formatted = $this->formatRodada($r);
+            $formatted['total_participantes'] = (int)($r['total_participantes'] ?? 0);
+            $formatted['total_times'] = (int)($r['total_times'] ?? 0);
+            $formatted['total_partidas'] = (int)($r['total_partidas_evento'] ?? 0);
+            $formatted['total_partidas_finalizadas'] = (int)($r['total_partidas_finalizadas'] ?? 0);
+            $formatted['total_gols'] = (int)($r['total_gols'] ?? 0);
+            $formatted['num_times'] = (int)($r['num_times'] ?? 4);
+            $formatted['jogadores_por_time'] = (int)($r['jogadores_por_time'] ?? 5);
+            $formatted['config_times'] = !empty($r['config_times']) ? (is_string($r['config_times']) ? json_decode($r['config_times'], true) : $r['config_times']) : null;
+            return $formatted;
+        }, $rachoes);
+
+        http_response_code(200);
+        echo json_encode($result, JSON_UNESCAPED_UNICODE);
+    }
+
+    public function rachoesStats(): void
+    {
+        $stats = $this->db->fetchOne("
+            SELECT 
+              (SELECT COUNT(*) FROM rodadas WHERE campeonato_id IS NULL AND (liga_id IS NULL OR liga_id = 0)) AS total_rachoes,
+              (SELECT COUNT(*) FROM campeonato_partidas cp JOIN rodadas r ON r.id = cp.rodada_id WHERE cp.status = 'finalizada' AND r.campeonato_id IS NULL AND (r.liga_id IS NULL OR r.liga_id = 0)) AS total_partidas,
+              (SELECT COALESCE(SUM(cp.placar_timeA + cp.placar_timeB), 0) FROM campeonato_partidas cp JOIN rodadas r ON r.id = cp.rodada_id WHERE cp.status = 'finalizada' AND r.campeonato_id IS NULL AND (r.liga_id IS NULL OR r.liga_id = 0)) AS total_gols,
+              (SELECT COUNT(DISTINCT rj.jogador_id) FROM rodada_jogadores rj JOIN rodadas r ON r.id = rj.rodada_id WHERE r.campeonato_id IS NULL AND (r.liga_id IS NULL OR r.liga_id = 0)) AS total_jogadores
+        ");
+
+        http_response_code(200);
+        echo json_encode([
+            'total_rachoes' => (int)($stats['total_rachoes'] ?? 0),
+            'total_partidas' => (int)($stats['total_partidas'] ?? 0),
+            'total_gols' => (int)($stats['total_gols'] ?? 0),
+            'total_jogadores' => (int)($stats['total_jogadores'] ?? 0)
+        ], JSON_UNESCAPED_UNICODE);
+    }
+
+    public function updateRachaoConfig(int $id): void
+    {
+        $this->getRodadaOr404($id);
+        $input = $this->json();
+
+        $numTimes = isset($input['num_times']) ? (int)$input['num_times'] : 4;
+        $jogadoresPorTime = isset($input['jogadores_por_time']) ? (int)$input['jogadores_por_time'] : 5;
+        $configTimes = !empty($input['config_times']) ? (is_string($input['config_times']) ? $input['config_times'] : json_encode($input['config_times'], JSON_UNESCAPED_UNICODE)) : null;
+
+        $this->db->execute(
+            "UPDATE rodadas SET num_times = ?, jogadores_por_time = ?, config_times = ? WHERE id = ?",
+            [$numTimes, $jogadoresPorTime, $configTimes, $id]
+        );
+
+        $rodada = $this->getRodadaOr404($id);
+        http_response_code(200);
+        echo json_encode($this->formatRodada($rodada), JSON_UNESCAPED_UNICODE);
+    }
+
+
     private $db;
 
     public function __construct()
@@ -183,6 +291,14 @@ class RodadaController
     {
         $rodada = $this->getRodadaOr404($id);
 
+        // PROTEÇÃO ABSOLUTA CONTRA EXCLUSÃO DE CAMPEONATOS OU LIGAS OFICIAIS
+        if (!empty($rodada['campeonato_id'])) {
+            throw new HttpError('Operação bloqueada: Esta rodada pertence ao Campeonato #' . $rodada['campeonato_id'] . ' e não pode ser excluída pelo módulo de Rachões.', 403);
+        }
+        if (!empty($rodada['liga_id']) && (int)$rodada['liga_id'] > 0) {
+            throw new HttpError('Operação bloqueada: Esta rodada pertence à Liga #' . $rodada['liga_id'] . ' e não pode ser excluída pelo módulo de Rachões.', 403);
+        }
+
         // Busca partidas desta rodada para limpar estatÃ­sticas e eventos
         $partidas = $this->db->fetchAll(
             "SELECT id FROM campeonato_partidas WHERE rodada_id = ?", [$id]
@@ -233,11 +349,21 @@ class RodadaController
     {
         $rodada = $this->getRodadaOr404($id);
 
-        // Impede dupla finalizaÃ§Ã£o (evita duplicar pontos no ranking)
+        // Se já está finalizada, responde sucesso idempotente
         if (($rodada['status'] ?? '') === 'finalizada') {
-            http_response_code(400);
-            echo json_encode(['error' => 'Rodada jÃ¡ estÃ¡ finalizada.']);
+            http_response_code(200);
+            echo json_encode(['success' => true, 'message' => 'Rodada já estava finalizada.']);
             return;
+        }
+
+        // Validação: não permite finalizar rodada se houver partida em andamento
+        $emAndamentoRow = $this->db->fetchOne(
+            "SELECT COUNT(*) AS total FROM campeonato_partidas WHERE rodada_id = ? AND status = 'em_andamento'",
+            [$id]
+        );
+        $emAndamento = (int)($emAndamentoRow['total'] ?? 0);
+        if ($emAndamento > 0) {
+            throw new HttpError('Não é possível finalizar a rodada com partidas em andamento.', 400);
         }
 
         $this->db->execute(
@@ -245,22 +371,22 @@ class RodadaController
             [$id]
         );
 
-        // â”€â”€ Salvar prÃªmios da rodada (MVP, Artilheiro, GarÃ§om, etc.) â”€â”€
+        // Salva prêmios se houver partidas finalizadas
         $this->salvarPremiosRodada($id);
 
-        // â”€â”€ Cartolendas: carry-over automÃ¡tico (herda escalaÃ§Ã£o anterior para quem nÃ£o escalou) â”€â”€
+        // Se for um RACHÃO independente (sem campeonato oficial), encerra com sucesso aqui
+        if (empty($rodada['campeonato_id'])) {
+            http_response_code(200);
+            echo json_encode(['success' => true, 'message' => 'Rachão finalizado com sucesso.']);
+            return;
+        }
+
+        // ── Cartolendas: rotinas exclusivas de campeonatos oficiais ──
         $this->carryOverEscalacao($id);
-
-        // â”€â”€ Cartolendas: calcular pontos dos times fantasy â”€â”€
         $this->calcularPontosCartolendas($id);
-
-        // â”€â”€ Cartolendas: atualizar preÃ§os dos jogadores â”€â”€
         $this->atualizarPrecosCartolendas($id);
-
-        // â”€â”€ Cartolendas: calcular patrimÃ´nio dos tÃ©cnicos â”€â”€
         $this->calcularPatrimonioRodada($id);
 
-        // â”€â”€ Cartolendas: disparar eventos em tempo real â”€â”€
         CartolendaEventos::fire('rodada_finalizada', ['rodada_id' => $id]);
         CartolendaEventos::fire('precos_atualizados', ['rodada_id' => $id]);
         CartolendaEventos::fire('ranking_atualizado', ['rodada_id' => $id]);
@@ -1186,7 +1312,10 @@ class RodadaController
 
         $jogadores = $this->db->fetchAll("
             SELECT j.id, j.nome, j.nivel, j.foto_url, j.posicao, j.joga_recuado,
-                   j.nota_ultima_rodada
+                   j.nota_ultima_rodada,
+                   COALESCE(rj.is_craque, 0) AS is_craque,
+                   COALESCE(rj.is_pe_de_rato, 0) AS is_pe_de_rato,
+                   rj.overall_snapshot
             FROM rodada_jogadores rj
             JOIN jogadores j ON j.id = rj.jogador_id
             WHERE rj.rodada_id = ?
@@ -1194,7 +1323,7 @@ class RodadaController
         ", [$id]);
 
         http_response_code(200);
-        echo json_encode($jogadores, JSON_UNESCAPED_UNICODE);
+        echo json_encode($jogadores, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
     // =========================================================
@@ -1206,56 +1335,147 @@ class RodadaController
     {
         $this->getRodadaOr404($id);
         $input = $this->json();
+
+        $jogadorIds = $input['jogador_ids'] ?? [];
+        $jogadoresInput = $input['jogadores'] ?? [];
         $nomes = $input['nomes'] ?? [];
 
-        if (empty($nomes)) throw new HttpError('nomes[] Ã© obrigatÃ³rio.', 400);
+        if (empty($jogadorIds) && empty($jogadoresInput) && empty($nomes)) {
+            throw new HttpError('Parâmetro jogador_ids[], jogadores[] ou nomes[] é obrigatório.', 400);
+        }
 
-        // Remove vÃ­nculos antigos
+        // Limpa vínculos anteriores desta rodada
         $this->db->execute("DELETE FROM rodada_jogadores WHERE rodada_id = ?", [$id]);
 
-        $jogadores = []; $novos = 0; $existentes = 0;
+        $jogadoresVinculados = [];
+        $idsProcessados = [];
+        $naoEncontrados = [];
+        $ambiguos = [];
 
-        foreach ($nomes as $nome) {
-            $nome = trim($nome);
-            if (!$nome) continue;
+        // Modo A: Objetos de jogadores estruturados com ID permanente
+        if (!empty($jogadoresInput)) {
+            foreach ($jogadoresInput as $ji) {
+                $jId = (int)($ji['id'] ?? 0);
+                if (!$jId || in_array($jId, $idsProcessados)) continue;
+                $idsProcessados[] = $jId;
 
-            $jogador = $this->db->fetchOne(
-                "SELECT id, nome, nivel, foto_url, posicao, joga_recuado, nota_ultima_rodada
-                 FROM jogadores WHERE LOWER(nome) = LOWER(?)",
-                [$nome]
-            );
-
-            if ($jogador) {
-                $existentes++;
-            } else {
-                $this->db->execute(
-                    "INSERT INTO jogadores (nome, nivel, posicao) VALUES (?, 5, 'linha')",
-                    [$nome]
-                );
-                $jogadorId = (int)$this->db->lastInsertId();
-                $jogador = $this->db->fetchOne(
+                $jRow = $this->db->fetchOne(
                     "SELECT id, nome, nivel, foto_url, posicao, joga_recuado, nota_ultima_rodada
                      FROM jogadores WHERE id = ?",
-                    [$jogadorId]
+                    [$jId]
                 );
-                $novos++;
-            }
+                if ($jRow) {
+                    $isCraque = !empty($ji['is_craque']) ? 1 : 0;
+                    $isPeDeRato = !empty($ji['is_pe_de_rato']) ? 1 : 0;
+                    $ovrSnap = isset($ji['overall']) ? (int)$ji['overall'] : (isset($ji['overall_snapshot']) ? (int)$ji['overall_snapshot'] : ($jRow['nivel'] ? (int)$jRow['nivel'] : null));
 
-            // Vincula Ã  rodada
-            $this->db->execute(
-                "INSERT IGNORE INTO rodada_jogadores (rodada_id, jogador_id) VALUES (?, ?)",
-                [$id, $jogador['id']]
+                    $this->db->execute(
+                        "INSERT IGNORE INTO rodada_jogadores (rodada_id, jogador_id, is_craque, is_pe_de_rato, overall_snapshot) VALUES (?, ?, ?, ?, ?)",
+                        [$id, $jId, $isCraque, $isPeDeRato, $ovrSnap]
+                    );
+
+                    $jRow['is_craque'] = $isCraque;
+                    $jRow['is_pe_de_rato'] = $isPeDeRato;
+                    $jRow['overall_snapshot'] = $ovrSnap;
+                    $jogadoresVinculados[] = $jRow;
+                }
+            }
+        } elseif (!empty($jogadorIds)) {
+            // Modo B: Lista de IDs permanentes
+            foreach ($jogadorIds as $jId) {
+                $jId = (int)$jId;
+                if (!$jId || in_array($jId, $idsProcessados)) continue;
+                $idsProcessados[] = $jId;
+
+                $jRow = $this->db->fetchOne(
+                    "SELECT id, nome, nivel, foto_url, posicao, joga_recuado, nota_ultima_rodada
+                     FROM jogadores WHERE id = ?",
+                    [$jId]
+                );
+                if ($jRow) {
+                    $ovrSnap = $jRow['nivel'] ? (int)$jRow['nivel'] : null;
+                    $this->db->execute(
+                        "INSERT IGNORE INTO rodada_jogadores (rodada_id, jogador_id, is_craque, is_pe_de_rato, overall_snapshot) VALUES (?, ?, 0, 0, ?)",
+                        [$id, $jId, $ovrSnap]
+                    );
+                    $jRow['is_craque'] = 0;
+                    $jRow['is_pe_de_rato'] = 0;
+                    $jRow['overall_snapshot'] = $ovrSnap;
+                    $jogadoresVinculados[] = $jRow;
+                }
+            }
+        } elseif (!empty($nomes)) {
+            // Modo C: Resolução inteligente de nomes sem criar duplicatas silenciosas
+            $allJogadores = $this->db->fetchAll(
+                "SELECT id, nome, nivel, foto_url, posicao, joga_recuado, nota_ultima_rodada FROM jogadores"
             );
 
-            $jogadores[] = $jogador;
+            $normalizar = function($str) {
+                $str = mb_strtolower(trim($str), 'UTF-8');
+                $str = preg_replace('/[áàâãä]/u', 'a', $str);
+                $str = preg_replace('/[éèêë]/u', 'e', $str);
+                $str = preg_replace('/[íìîï]/u', 'i', $str);
+                $str = preg_replace('/[óòôõö]/u', 'o', $str);
+                $str = preg_replace('/[úùûü]/u', 'u', $str);
+                $str = preg_replace('/[ç]/u', 'c', $str);
+                $str = preg_replace('/[^a-z0-9 ]/u', '', $str);
+                return trim(preg_replace('/\s+/', ' ', $str));
+            };
+
+            foreach ($nomes as $nomeRaw) {
+                $nomeLimpo = trim($nomeRaw);
+                if (!$nomeLimpo) continue;
+                $nomeNorm = $normalizar($nomeLimpo);
+                if (!$nomeNorm) continue;
+
+                $matches = [];
+                foreach ($allJogadores as $aj) {
+                    $ajNorm = $normalizar($aj['nome']);
+                    if ($ajNorm === $nomeNorm) {
+                        $matches = [$aj];
+                        break;
+                    }
+                    if (strpos($ajNorm, $nomeNorm) !== false || strpos($nomeNorm, $ajNorm) !== false) {
+                        $matches[] = $aj;
+                    }
+                }
+
+                if (count($matches) === 1) {
+                    $matchedJogador = $matches[0];
+                    if (!in_array($matchedJogador['id'], $idsProcessados)) {
+                        $idsProcessados[] = $matchedJogador['id'];
+                        $ovrSnap = $matchedJogador['nivel'] ? (int)$matchedJogador['nivel'] : null;
+
+                        $this->db->execute(
+                            "INSERT IGNORE INTO rodada_jogadores (rodada_id, jogador_id, is_craque, is_pe_de_rato, overall_snapshot) VALUES (?, ?, 0, 0, ?)",
+                            [$id, $matchedJogador['id'], $ovrSnap]
+                        );
+
+                        $matchedJogador['is_craque'] = 0;
+                        $matchedJogador['is_pe_de_rato'] = 0;
+                        $matchedJogador['overall_snapshot'] = $ovrSnap;
+                        $jogadoresVinculados[] = $matchedJogador;
+                    }
+                } elseif (count($matches) > 1) {
+                    $ambiguos[] = [
+                        'entrada' => $nomeLimpo,
+                        'candidatos' => $matches,
+                    ];
+                } else {
+                    $naoEncontrados[] = $nomeLimpo;
+                }
+            }
         }
 
         http_response_code(200);
         echo json_encode([
-            'jogadores'  => $jogadores,
-            'novos'      => $novos,
-            'existentes' => $existentes,
-        ], JSON_UNESCAPED_UNICODE);
+            'jogadores'       => $jogadoresVinculados,
+            'vinculados'      => count($jogadoresVinculados),
+            'nao_encontrados' => $naoEncontrados,
+            'ambiguos'        => $ambiguos,
+            'novos'           => 0,
+            'existentes'      => count($jogadoresVinculados),
+        ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
     // =========================================================
@@ -1300,8 +1520,11 @@ class RodadaController
         $this->getRodadaOr404($id);
 
         $jogadores = $this->db->fetchAll("
-            SELECT j.id, j.nome, j.nivel, j.posicao, j.foto_url,
-                   rt.numero_time, rt.nome_time
+            SELECT j.id, j.nome, j.nivel, j.posicao, j.foto_url, j.joga_recuado,
+                   rt.numero_time, rt.nome_time,
+                   COALESCE(rt.is_craque, 0) AS is_craque,
+                   COALESCE(rt.is_pe_de_rato, 0) AS is_pe_de_rato,
+                   rt.overall_snapshot
             FROM rodada_times rt
             JOIN jogadores j ON j.id = rt.jogador_id
             WHERE rt.rodada_id = ?
@@ -1309,7 +1532,7 @@ class RodadaController
         ", [$id]);
 
         http_response_code(200);
-        echo json_encode($jogadores, JSON_UNESCAPED_UNICODE);
+        echo json_encode($jogadores, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
     // =========================================================
@@ -1323,10 +1546,12 @@ class RodadaController
         $input = $this->json();
         $times = $input['times'] ?? [];
 
-        if (empty($times)) throw new HttpError('times[] Ã© obrigatÃ³rio.', 400);
+        if (empty($times)) throw new HttpError('times[] é obrigatório.', 400);
 
-        // Limpa times anteriores
+        // Limpa times anteriores da rodada
         $this->db->execute("DELETE FROM rodada_times WHERE rodada_id = ?", [$id]);
+
+        $alocados = [];
 
         foreach ($times as $idx => $time) {
             $numeroTime = $idx + 1;
@@ -1334,17 +1559,70 @@ class RodadaController
 
             foreach ($time['jogadores'] ?? [] as $j) {
                 $jogadorId = (int)($j['id'] ?? 0);
-                if (!$jogadorId) continue;
+                // Previne estritamente alocação duplicada na mesma rodada
+                if (!$jogadorId || in_array($jogadorId, $alocados)) continue;
+                $alocados[] = $jogadorId;
+
+                $isCraque = !empty($j['is_craque']) ? 1 : 0;
+                $isPeDeRato = !empty($j['is_pe_de_rato']) ? 1 : 0;
+                $overallSnapshot = isset($j['overall']) ? (int)$j['overall'] : (isset($j['overall_snapshot']) ? (int)$j['overall_snapshot'] : (isset($j['nivel']) ? (int)$j['nivel'] : null));
 
                 $this->db->execute(
-                    "INSERT INTO rodada_times (rodada_id, jogador_id, numero_time, nome_time) VALUES (?, ?, ?, ?)",
-                    [$id, $jogadorId, $numeroTime, $nomeTime]
+                    "INSERT INTO rodada_times (rodada_id, jogador_id, numero_time, nome_time, is_craque, is_pe_de_rato, overall_snapshot) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    [$id, $jogadorId, $numeroTime, $nomeTime, $isCraque, $isPeDeRato, $overallSnapshot]
+                );
+
+                // Sincroniza marcações na tabela rodada_jogadores também
+                $this->db->execute(
+                    "INSERT INTO rodada_jogadores (rodada_id, jogador_id, is_craque, is_pe_de_rato, overall_snapshot) 
+                     VALUES (?, ?, ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE is_craque = VALUES(is_craque), is_pe_de_rato = VALUES(is_pe_de_rato), overall_snapshot = VALUES(overall_snapshot)",
+                    [$id, $jogadorId, $isCraque, $isPeDeRato, $overallSnapshot]
                 );
             }
         }
 
         http_response_code(201);
-        echo json_encode(['success' => true, 'message' => 'Times salvos com sucesso!']);
+        echo json_encode([
+            'success'         => true,
+            'message'         => 'Times e marcações salvos com sucesso!',
+            'total_jogadores' => count($alocados)
+        ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    // =========================================================
+    // CRIAR PARTIDA VAZIA
+    // POST /rodadas/:id/partidas
+    // O front cria a partida vazia e depois atualiza via PUT /partidas/:id/finalizar
+    // =========================================================
+    /**
+     * Resolve o ID de um time no banco (tabela times) para evitar erros de Foreign Key.
+     */
+    private function resolveTimeId(int $rodadaId, ?int $timeNumOrId): ?int
+    {
+        if (!$timeNumOrId) return null;
+
+        // 1. Tenta buscar o nome_time em rodada_times pelo numero_time
+        $rt = $this->db->fetchOne(
+            "SELECT nome_time FROM rodada_times WHERE rodada_id = ? AND numero_time = ? LIMIT 1",
+            [$rodadaId, $timeNumOrId]
+        );
+        if ($rt && !empty($rt['nome_time'])) {
+            $tByName = $this->db->fetchOne("SELECT id FROM times WHERE nome = ? LIMIT 1", [$rt['nome_time']]);
+            if ($tByName) {
+                return (int)$tByName['id'];
+            }
+        }
+
+        // 2. Se o próprio ID já existe na tabela times
+        $check = $this->db->fetchOne("SELECT id FROM times WHERE id = ?", [$timeNumOrId]);
+        if ($check) {
+            return (int)$check['id'];
+        }
+
+        // 3. Fallback seguro: primeiro time existente para não quebrar FK NOT NULL
+        $fallback = $this->db->fetchOne("SELECT id FROM times LIMIT 1");
+        return $fallback ? (int)$fallback['id'] : null;
     }
 
     // =========================================================
@@ -1355,23 +1633,37 @@ class RodadaController
     public function createPartida(int $id): void
     {
         $rodada = $this->getRodadaOr404($id);
-        $campId = (int)($rodada['campeonato_id'] ?? 0);
+        $campId = !empty($rodada['campeonato_id']) ? (int)$rodada['campeonato_id'] : null;
 
-        if ($campId) {
-            // Rodada de campeonato â†’ campeonato_partidas
-            $this->db->execute(
-                "INSERT INTO campeonato_partidas
-                    (campeonato_id, rodada_id, fase, timeA_id, timeB_id, status)
-                 VALUES (?, ?, 'futlendao', 0, 0, 'em_andamento')",
-                [$campId, $id]
-            );
-        } else {
-            // Rodada de liga â†’ tabela legada
-            $this->db->execute(
-                "INSERT INTO partidas (rodada_id, status) VALUES (?, 'em_andamento')",
-                [$id]
-            );
+        $input = $this->json();
+        $rawTimeA = $input['timeA_id'] ?? $input['time1_id'] ?? null;
+        $rawTimeB = $input['timeB_id'] ?? $input['time2_id'] ?? null;
+
+        $timeAId = $rawTimeA !== null ? $this->resolveTimeId($id, (int)$rawTimeA) : null;
+        $timeBId = $rawTimeB !== null ? $this->resolveTimeId($id, (int)$rawTimeB) : null;
+
+        $rawGolA = $input['goleiro1_id'] ?? $input['goleiro_timeA_id'] ?? null;
+        $rawGolB = $input['goleiro2_id'] ?? $input['goleiro_timeB_id'] ?? null;
+
+        if ($rawGolA === null || $rawGolA === '' || $rawGolB === null || $rawGolB === '') {
+            throw new HttpError('É obrigatório definir os dois goleiros antes de iniciar a partida.', 400);
         }
+
+        $goleiroAId = !empty($rawGolA) ? (int)$rawGolA : null;
+        $goleiroBId = !empty($rawGolB) ? (int)$rawGolB : null;
+
+        // Se o goleiro for Substituto (-1 ou <= 0), salva como NULL no banco para não violar FK
+        if ($goleiroAId !== null && $goleiroAId <= 0) $goleiroAId = null;
+        if ($goleiroBId !== null && $goleiroBId <= 0) $goleiroBId = null;
+
+        $fase = $campId ? 'futlendao' : 'rachao';
+
+        $this->db->execute(
+            "INSERT INTO campeonato_partidas
+                (campeonato_id, rodada_id, fase, timeA_id, timeB_id, goleiro_timeA_id, goleiro_timeB_id, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'em_andamento')",
+            [$campId, $id, $fase, $timeAId, $timeBId, $goleiroAId, $goleiroBId]
+        );
 
         $partidaId = (int)$this->db->lastInsertId();
 
@@ -1392,21 +1684,37 @@ class RodadaController
         $input   = $this->json();
         $placarA = (int)($input['placar_timeA'] ?? $input['placar_time1'] ?? 0);
         $placarB = (int)($input['placar_timeB'] ?? $input['placar_time2'] ?? 0);
-        $timeAId = (int)($input['timeA_id'] ?? $input['time1_id'] ?? $partida['timeA_id']);
-        $timeBId = (int)($input['timeB_id'] ?? $input['time2_id'] ?? $partida['timeB_id']);
+        $rodadaId = (int)($partida['rodada_id'] ?? 0);
+        $rawTimeA = $input['timeA_id'] ?? $input['time1_id'] ?? $partida['timeA_id'];
+        $rawTimeB = $input['timeB_id'] ?? $input['time2_id'] ?? $partida['timeB_id'];
+        $timeAId = $rawTimeA !== null ? $this->resolveTimeId($rodadaId, (int)$rawTimeA) : null;
+        $timeBId = $rawTimeB !== null ? $this->resolveTimeId($rodadaId, (int)$rawTimeB) : null;
+
+        $goleiroAId = !empty($input['goleiro1_id'] ?? $input['goleiro_timeA_id']) ? (int)($input['goleiro1_id'] ?? $input['goleiro_timeA_id']) : (!empty($partida['goleiro_timeA_id']) ? (int)$partida['goleiro_timeA_id'] : null);
+        $goleiroBId = !empty($input['goleiro2_id'] ?? $input['goleiro_timeB_id']) ? (int)($input['goleiro2_id'] ?? $input['goleiro_timeB_id']) : (!empty($partida['goleiro_timeB_id']) ? (int)$partida['goleiro_timeB_id'] : null);
+        if ($goleiroAId !== null && $goleiroAId <= 0) $goleiroAId = null;
+        if ($goleiroBId !== null && $goleiroBId <= 0) $goleiroBId = null;
 
         // Penaltis (para mata-mata)
-        $penA = isset($input['placar_penaltis_timeA']) ? (int)$input['placar_penaltis_timeA'] : null;
-        $penB = isset($input['placar_penaltis_timeB']) ? (int)$input['placar_penaltis_timeB'] : null;
+        $isMataMata = ($partida['fase'] ?? '') === 'mata_mata';
+        $penA = (isset($input['placar_penaltis_timeA']) && $input['placar_penaltis_timeA'] !== null && $input['placar_penaltis_timeA'] !== '') ? (int)$input['placar_penaltis_timeA'] : null;
+        $penB = (isset($input['placar_penaltis_timeB']) && $input['placar_penaltis_timeB'] !== null && $input['placar_penaltis_timeB'] !== '') ? (int)$input['placar_penaltis_timeB'] : null;
+
+        if ($isMataMata && $placarA === $placarB) {
+            if ($penA === null || $penB === null || $penA === $penB) {
+                throw new HttpError('Partidas eliminatórias de mata-mata não podem terminar empatadas. Informe o resultado das cobranças de pênalti.', 400);
+            }
+        }
 
         $this->db->execute("
             UPDATE campeonato_partidas
             SET placar_timeA = ?, placar_timeB = ?,
                 placar_penaltis_timeA = ?, placar_penaltis_timeB = ?,
                 timeA_id = ?, timeB_id = ?,
+                goleiro_timeA_id = ?, goleiro_timeB_id = ?,
                 status = 'finalizada', fim_em = NOW()
             WHERE id = ?
-        ", [$placarA, $placarB, $penA, $penB, $timeAId, $timeBId, $id]);
+        ", [$placarA, $placarB, $penA, $penB, $timeAId, $timeBId, $goleiroAId, $goleiroBId, $id]);
 
         // Salva estatÃ­sticas individuais
         $this->db->execute("DELETE FROM campeonato_estatisticas_partida WHERE partida_id = ?", [$id]);
@@ -1444,6 +1752,112 @@ class RodadaController
                         (partida_id, jogador_id, time_id, gols, assistencias, clean_sheet, gols_contra, cartoes_amarelos, cartoes_azuis, cartoes_vermelhos)
                     VALUES (?, ?, ?, 0, 0, ?, 0, 0, 0, 0)
                 ", [$id, $golId, $tId, $cs]);
+            }
+        }
+
+        // Salva eventos em campeonato_eventos_partida
+        $this->db->execute("DELETE FROM campeonato_eventos_partida WHERE partida_id = ?", [$id]);
+
+        $rawEventos = $input['eventos'] ?? [];
+        if (!empty($rawEventos) && is_array($rawEventos)) {
+            foreach ($rawEventos as $e) {
+                $jogId = (int)($e['jogador_id'] ?? 0);
+                if (!$jogId) continue;
+                $rawTId = $e['time_id'] ?? null;
+                $tId = ($rawTId !== null) ? $this->resolveTimeId($rodadaId, (int)$rawTId) : $timeAId;
+                if (!$tId) $tId = $timeAId;
+
+                $minuto = (int)floor((int)($e['tempo_segundos'] ?? 0) / 60);
+                $assistId = !empty($e['assist_por_jogador_id']) ? (int)$e['assist_por_jogador_id'] : (!empty($e['assist_por']) ? (int)$e['assist_por'] : null);
+                $tipo = $e['tipo'] ?? 'gol';
+                if ($tipo === 'gol_goleiro') $tipo = 'gol';
+
+                $this->db->execute("
+                    INSERT INTO campeonato_eventos_partida
+                        (partida_id, jogador_id, time_id, tipo, minuto, assist_por_jogador_id)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                ", [$id, $jogId, $tId, $tipo, $minuto, $assistId]);
+            }
+        } else {
+            // Se o front não mandou eventos detalhados, sintetiza a partir das estatísticas dos jogadores
+            foreach ([[$jogTime1, $timeAId], [$jogTime2, $timeBId]] as [$grupo, $tId]) {
+                foreach ($grupo as $j) {
+                    $jogId = (int)($j['jogador_id'] ?? $j['id'] ?? 0);
+                    if (!$jogId) continue;
+                    $gols = (int)($j['gols'] ?? 0);
+                    $ca = (int)($j['cartoes_amarelos'] ?? 0);
+                    $caz = (int)($j['cartoes_azuis'] ?? 0);
+                    $cv = (int)($j['cartoes_vermelhos'] ?? 0);
+
+                    for ($g = 0; $g < $gols; $g++) {
+                        $this->db->execute("
+                            INSERT INTO campeonato_eventos_partida
+                                (partida_id, jogador_id, time_id, tipo, minuto, assist_por_jogador_id)
+                            VALUES (?, ?, ?, 'gol', 0, NULL)
+                        ", [$id, $jogId, $tId]);
+                    }
+                    for ($c = 0; $c < $ca; $c++) {
+                        $this->db->execute("
+                            INSERT INTO campeonato_eventos_partida
+                                (partida_id, jogador_id, time_id, tipo, minuto, assist_por_jogador_id)
+                            VALUES (?, ?, ?, 'cartao_amarelo', 0, NULL)
+                        ", [$id, $jogId, $tId]);
+                    }
+                    for ($c = 0; $c < $caz; $c++) {
+                        $this->db->execute("
+                            INSERT INTO campeonato_eventos_partida
+                                (partida_id, jogador_id, time_id, tipo, minuto, assist_por_jogador_id)
+                            VALUES (?, ?, ?, 'cartao_azul', 0, NULL)
+                        ", [$id, $jogId, $tId]);
+                    }
+                    for ($c = 0; $c < $cv; $c++) {
+                        $this->db->execute("
+                            INSERT INTO campeonato_eventos_partida
+                                (partida_id, jogador_id, time_id, tipo, minuto, assist_por_jogador_id)
+                            VALUES (?, ?, ?, 'cartao_vermelho', 0, NULL)
+                        ", [$id, $jogId, $tId]);
+                    }
+                }
+            }
+        }
+
+        // Garante que a quantidade de eventos de gol bata exatamente com o placar oficial
+        $golsSalvosA = 0;
+        $golsSalvosB = 0;
+        $evSalvos = $this->db->fetchAll("SELECT * FROM campeonato_eventos_partida WHERE partida_id = ?", [$id]);
+        foreach ($evSalvos as $ev) {
+            $tipo = $ev['tipo'] ?? 'gol';
+            $tId = (int)($ev['time_id'] ?? 0);
+            if ($tipo === 'gol') {
+                if ($tId === $timeAId) $golsSalvosA++;
+                else if ($tId === $timeBId) $golsSalvosB++;
+            } else if ($tipo === 'gol_contra') {
+                if ($tId === $timeAId) $golsSalvosB++;
+                else if ($tId === $timeBId) $golsSalvosA++;
+            }
+        }
+
+        if ($golsSalvosA < $placarA) {
+            $diffA = $placarA - $golsSalvosA;
+            $candidatoA = !empty($jogTime1) ? (int)($jogTime1[0]['jogador_id'] ?? $jogTime1[0]['id'] ?? 0) : (int)($goleiroAId ?? 0);
+            for ($k = 0; $k < $diffA; $k++) {
+                $this->db->execute("
+                    INSERT INTO campeonato_eventos_partida
+                        (partida_id, jogador_id, time_id, tipo, minuto, assist_por_jogador_id)
+                    VALUES (?, ?, ?, 'gol', 0, NULL)
+                ", [$id, $candidatoA, $timeAId]);
+            }
+        }
+
+        if ($golsSalvosB < $placarB) {
+            $diffB = $placarB - $golsSalvosB;
+            $candidatoB = !empty($jogTime2) ? (int)($jogTime2[0]['jogador_id'] ?? $jogTime2[0]['id'] ?? 0) : (int)($goleiroBId ?? 0);
+            for ($k = 0; $k < $diffB; $k++) {
+                $this->db->execute("
+                    INSERT INTO campeonato_eventos_partida
+                        (partida_id, jogador_id, time_id, tipo, minuto, assist_por_jogador_id)
+                    VALUES (?, ?, ?, 'gol', 0, NULL)
+                ", [$id, $candidatoB, $timeBId]);
             }
         }
 
@@ -1648,6 +2062,46 @@ class RodadaController
             ]);
         }
 
+        // Garante que a quantidade de eventos de gol bata com o placar
+        $golsSalvosA = 0;
+        $golsSalvosB = 0;
+        $evSalvos = $this->db->fetchAll("SELECT * FROM campeonato_eventos_partida WHERE partida_id = ?", [$partidaId]);
+        foreach ($evSalvos as $ev) {
+            $tipo = $ev['tipo'] ?? 'gol';
+            $tId = (int)($ev['time_id'] ?? 0);
+            if ($tipo === 'gol') {
+                if ($tId === $timeAId) $golsSalvosA++;
+                else if ($tId === $timeBId) $golsSalvosB++;
+            } else if ($tipo === 'gol_contra') {
+                if ($tId === $timeAId) $golsSalvosB++;
+                else if ($tId === $timeBId) $golsSalvosA++;
+            }
+        }
+
+        if ($golsSalvosA < $placarA) {
+            $diffA = $placarA - $golsSalvosA;
+            $candidatoA = !empty($jogadoresA) ? (int)($jogadoresA[0]['id'] ?? $jogadoresA[0]['jogador_id'] ?? 0) : (int)($goleiroA ?? 0);
+            for ($k = 0; $k < $diffA; $k++) {
+                $this->db->execute("
+                    INSERT INTO campeonato_eventos_partida
+                        (partida_id, jogador_id, time_id, tipo, minuto, assist_por_jogador_id)
+                    VALUES (?, ?, ?, 'gol', 0, NULL)
+                ", [$partidaId, $candidatoA, $timeAId]);
+            }
+        }
+
+        if ($golsSalvosB < $placarB) {
+            $diffB = $placarB - $golsSalvosB;
+            $candidatoB = !empty($jogadoresB) ? (int)($jogadoresB[0]['id'] ?? $jogadoresB[0]['jogador_id'] ?? 0) : (int)($goleiroB ?? 0);
+            for ($k = 0; $k < $diffB; $k++) {
+                $this->db->execute("
+                    INSERT INTO campeonato_eventos_partida
+                        (partida_id, jogador_id, time_id, tipo, minuto, assist_por_jogador_id)
+                    VALUES (?, ?, ?, 'gol', 0, NULL)
+                ", [$partidaId, $candidatoB, $timeBId]);
+            }
+        }
+
         http_response_code(201);
         echo json_encode(['success' => true, 'partida_id' => $partidaId]);
     }
@@ -1667,57 +2121,179 @@ class RodadaController
             LEFT JOIN times t2 ON t2.id = p.timeB_id
             WHERE p.id = ?
         ", [$id]);
-        if (!$partida) throw new HttpError('Partida nÃ£o encontrada.', 404);
+        if (!$partida) throw new HttpError('Partida não encontrada.', 404);
 
-        // Busca elenco via estatÃ­sticas da partida
-        $elenco = $this->db->fetchAll("
-            SELECT j.id AS jogador_id, j.nome, j.posicao,
+        $rodadaId = (int)$partida['rodada_id'];
+        $timeAId  = (int)$partida['timeA_id'];
+        $timeBId  = (int)$partida['timeB_id'];
+
+        // 1. Coleta atletas para o elenco completo
+        $elencoMap = [];
+
+        // a) campeonato_estatisticas_partida
+        $statsPartida = $this->db->fetchAll("
+            SELECT j.id AS jogador_id, j.nome, j.posicao, j.foto_url, j.joga_recuado, j.nivel,
                    ep.time_id,
                    CASE WHEN ep.time_id = ? THEN 'timeA' ELSE 'timeB' END AS lado
             FROM campeonato_estatisticas_partida ep
             JOIN jogadores j ON j.id = ep.jogador_id
             WHERE ep.partida_id = ?
-        ", [$partida['timeA_id'], $id]);
-
-        // Se elenco vazio via estatÃ­sticas, busca via campeonato_rodada_elencos
-        if (empty($elenco)) {
-            $rodadaId = (int)$partida['rodada_id'];
-            $elenco = $this->db->fetchAll("
-                SELECT j.id AS jogador_id, j.nome, j.posicao,
-                       cre.time_id,
-                       CASE WHEN cre.time_id = ? THEN 'timeA' ELSE 'timeB' END AS lado
-                FROM campeonato_rodada_elencos cre
-                JOIN jogadores j ON j.id = cre.jogador_id
-                WHERE cre.rodada_id = ? AND cre.time_id IN (?, ?)
-            ", [$partida['timeA_id'], $rodadaId, $partida['timeA_id'], $partida['timeB_id']]);
+        ", [$timeAId, $id]);
+        foreach ($statsPartida as $j) {
+            $elencoMap[(int)$j['jogador_id']] = $j;
         }
 
-        $rodadaId = (int)$partida['rodada_id'];
-        $cartoesAcumulados = $this->db->fetchAll("
-            SELECT ep.jogador_id, 
-                   SUM(COALESCE(ep.cartoes_amarelos, 0)) as total_amarelos,
-                   SUM(COALESCE(ep.cartoes_azuis, 0)) as total_azuis,
-                   SUM(COALESCE(ep.cartoes_vermelhos, 0)) as total_vermelhos
-            FROM campeonato_estatisticas_partida ep
-            JOIN campeonato_partidas p ON p.id = ep.partida_id
-            WHERE p.rodada_id = ? AND p.id != ?
-            GROUP BY ep.jogador_id
-        ", [$rodadaId, $id]);
-
-        $cartoesMap = [];
-        foreach ($cartoesAcumulados as $c) {
-            $cartoesMap[(int)$c['jogador_id']] = $c;
-        }
-
-        foreach ($elenco as &$j) {
+        // b) campeonato_rodada_elencos (campeonatos)
+        $creElenco = $this->db->fetchAll("
+            SELECT j.id AS jogador_id, j.nome, j.posicao, j.foto_url, j.joga_recuado, j.nivel,
+                   cre.time_id,
+                   CASE WHEN cre.time_id = ? THEN 'timeA' ELSE 'timeB' END AS lado
+            FROM campeonato_rodada_elencos cre
+            JOIN jogadores j ON j.id = cre.jogador_id
+            WHERE cre.rodada_id = ? AND cre.time_id IN (?, ?)
+        ", [$timeAId, $rodadaId, $timeAId, $timeBId]);
+        foreach ($creElenco as $j) {
             $jid = (int)$j['jogador_id'];
-            $j['cartoes_amarelos_rodada']  = (int)($cartoesMap[$jid]['total_amarelos'] ?? 0);
-            $j['cartoes_azuis_rodada']     = (int)($cartoesMap[$jid]['total_azuis'] ?? 0);
-            $j['cartoes_vermelhos_rodada'] = (int)($cartoesMap[$jid]['total_vermelhos'] ?? 0);
+            if (!isset($elencoMap[$jid])) {
+                $elencoMap[$jid] = $j;
+            }
         }
-        unset($j);
 
-        $rodadaId = (int)$partida['rodada_id'];
+        // c) rodada_times (rachões)
+        if (!empty($partida['timeA_nome']) || !empty($partida['timeB_nome'])) {
+            $rtElenco = $this->db->fetchAll("
+                SELECT j.id AS jogador_id, j.nome, j.posicao, j.foto_url, j.joga_recuado, j.nivel,
+                       rt.nome_time,
+                       CASE 
+                           WHEN rt.nome_time = ? THEN 'timeA'
+                           WHEN rt.nome_time = ? THEN 'timeB'
+                           ELSE NULL
+                       END AS lado
+                FROM rodada_times rt
+                JOIN jogadores j ON j.id = rt.jogador_id
+                WHERE rt.rodada_id = ? AND (rt.nome_time = ? OR rt.nome_time = ?)
+            ", [$partida['timeA_nome'], $partida['timeB_nome'], $rodadaId, $partida['timeA_nome'], $partida['timeB_nome']]);
+            foreach ($rtElenco as $j) {
+                $jid = (int)$j['jogador_id'];
+                if (!isset($elencoMap[$jid]) && !empty($j['lado'])) {
+                    $j['time_id'] = ($j['lado'] === 'timeA') ? $timeAId : $timeBId;
+                    $elencoMap[$jid] = $j;
+                }
+            }
+        }
+
+        // c2) campeonato_elencos (para copas, pontos corridos e campeonatos sem rodada_id)
+        $campId = (int)($partida['campeonato_id'] ?? 0);
+        if ($campId > 0 && ($timeAId > 0 || $timeBId > 0)) {
+            $campElenco = $this->db->fetchAll("
+                SELECT j.id AS jogador_id, j.nome, j.posicao, j.foto_url, j.joga_recuado, j.nivel,
+                       ce.time_id,
+                       CASE WHEN ce.time_id = ? THEN 'timeA' ELSE 'timeB' END AS lado
+                FROM campeonato_elencos ce
+                JOIN jogadores j ON j.id = ce.jogador_id
+                WHERE ce.campeonato_id = ? AND ce.time_id IN (?, ?)
+            ", [$timeAId, $campId, $timeAId, $timeBId]);
+            foreach ($campElenco as $j) {
+                $jid = (int)$j['jogador_id'];
+                if (!isset($elencoMap[$jid])) {
+                    $elencoMap[$jid] = $j;
+                }
+            }
+        }
+
+        // c3) Se algum time ainda não tiver atletas no elenco (ex: times fixos ou campeonatos sem sorteio prévio),
+        // busca diretamente de time_jogadores (ou do histórico recente desse time)
+        $hasTimeA = false;
+        $hasTimeB = false;
+        foreach ($elencoMap as $item) {
+            if ((int)($item['time_id'] ?? 0) === $timeAId && ($item['lado'] ?? '') === 'timeA') $hasTimeA = true;
+            if ((int)($item['time_id'] ?? 0) === $timeBId && ($item['lado'] ?? '') === 'timeB') $hasTimeB = true;
+        }
+
+        if ((!$hasTimeA || !$hasTimeB) && ($timeAId > 0 || $timeBId > 0)) {
+            $missingTimes = [];
+            if (!$hasTimeA && $timeAId > 0) $missingTimes[] = ['time_id' => $timeAId, 'lado' => 'timeA'];
+            if (!$hasTimeB && $timeBId > 0) $missingTimes[] = ['time_id' => $timeBId, 'lado' => 'timeB'];
+
+            foreach ($missingTimes as $m) {
+                $mTimeId = $m['time_id'];
+                $mLado   = $m['lado'];
+
+                // 1. Tenta buscar da base do time (time_jogadores)
+                $tjElenco = $this->db->fetchAll("
+                    SELECT j.id AS jogador_id, j.nome, j.posicao, j.foto_url, j.joga_recuado, j.nivel,
+                           tj.time_id, tj.is_capitao, tj.is_pe_de_rato
+                    FROM time_jogadores tj
+                    JOIN jogadores j ON j.id = tj.jogador_id
+                    WHERE tj.time_id = ?
+                    ORDER BY j.nome ASC
+                ", [$mTimeId]);
+
+                // 2. Se time_jogadores estiver vazio, busca do campeonato_elencos mais recente desse time
+                if (empty($tjElenco)) {
+                    $tjElenco = $this->db->fetchAll("
+                        SELECT j.id AS jogador_id, j.nome, j.posicao, j.foto_url, j.joga_recuado, j.nivel,
+                               ce.time_id, ce.is_capitao, ce.is_pe_de_rato
+                        FROM campeonato_elencos ce
+                        JOIN jogadores j ON j.id = ce.jogador_id
+                        WHERE ce.time_id = ?
+                        ORDER BY ce.campeonato_id DESC, j.nome ASC
+                    ", [$mTimeId]);
+                }
+
+                foreach ($tjElenco as $j) {
+                    $jid = (int)$j['jogador_id'];
+                    $j['lado'] = $mLado;
+                    if (!isset($elencoMap[$jid])) {
+                        $elencoMap[$jid] = $j;
+                    }
+
+                    // Se estiver em um campeonato, persiste em campeonato_elencos para consistência
+                    if ($campId > 0) {
+                        try {
+                            $exists = $this->db->fetchOne(
+                                "SELECT id FROM campeonato_elencos WHERE campeonato_id = ? AND time_id = ? AND jogador_id = ?",
+                                [$campId, $mTimeId, $jid]
+                            );
+                            if (!$exists) {
+                                $this->db->execute(
+                                    "INSERT INTO campeonato_elencos (campeonato_id, time_id, jogador_id, is_capitao, is_pe_de_rato) VALUES (?, ?, ?, ?, ?)",
+                                    [$campId, $mTimeId, $jid, $j['is_capitao'] ?? 0, $j['is_pe_de_rato'] ?? 0]
+                                );
+                            }
+                        } catch (\Throwable $e) {}
+                    }
+                }
+            }
+        }
+
+        // d) Goleiros oficiais da partida se definidos
+        if (!empty($partida['goleiro_timeA_id'])) {
+            $gidA = (int)$partida['goleiro_timeA_id'];
+            if (!isset($elencoMap[$gidA])) {
+                $golA = $this->db->fetchOne("SELECT id AS jogador_id, nome, posicao, foto_url, joga_recuado, nivel FROM jogadores WHERE id = ?", [$gidA]);
+                if ($golA) {
+                    $golA['time_id'] = $timeAId;
+                    $golA['lado'] = 'timeA';
+                    $elencoMap[$gidA] = $golA;
+                }
+            }
+        }
+        if (!empty($partida['goleiro_timeB_id'])) {
+            $gidB = (int)$partida['goleiro_timeB_id'];
+            if (!isset($elencoMap[$gidB])) {
+                $golB = $this->db->fetchOne("SELECT id AS jogador_id, nome, posicao, foto_url, joga_recuado, nivel FROM jogadores WHERE id = ?", [$gidB]);
+                if ($golB) {
+                    $golB['time_id'] = $timeBId;
+                    $golB['lado'] = 'timeB';
+                    $elencoMap[$gidB] = $golB;
+                }
+            }
+        }
+
+        $elenco = array_values($elencoMap);
+
+        // Cartões acumulados na rodada
         $cartoesAcumulados = $this->db->fetchAll("
             SELECT ep.jogador_id, 
                    SUM(COALESCE(ep.cartoes_amarelos, 0)) as total_amarelos,
@@ -1746,28 +2322,185 @@ class RodadaController
         $timeA = array_values(array_filter($elenco, fn($j) => $j['lado'] === 'timeA'));
         $timeB = array_values(array_filter($elenco, fn($j) => $j['lado'] === 'timeB'));
 
+        // Busca eventos gravados com LEFT JOIN para não perder jogadores não cadastrados ou substitutos
         $eventos = $this->db->fetchAll("
             SELECT ev.*,
-                   j.nome  AS jogador_nome,
-                   j.nome  AS nome_jogador,
+                   COALESCE(j.nome, 'Atleta / Goleiro') AS jogador_nome,
+                   COALESCE(j.nome, 'Atleta / Goleiro') AS nome_jogador,
                    ev.minuto * 60 AS tempo_segundos,
                    ja.nome AS nome_assistente
             FROM campeonato_eventos_partida ev
-            JOIN jogadores j  ON j.id  = ev.jogador_id
+            LEFT JOIN jogadores j  ON j.id  = ev.jogador_id
             LEFT JOIN jogadores ja ON ja.id = ev.assist_por_jogador_id
             WHERE ev.partida_id = ?
-            ORDER BY ev.minuto ASC
+            ORDER BY ev.minuto ASC, ev.id ASC
         ", [$id]);
 
-        // Monta mapa jogadorâ†’time a partir do elenco para corrigir time_id=0
+        $placarA = (int)$partida['placar_timeA'];
+        $placarB = (int)$partida['placar_timeB'];
+
+        // Conta quantos gols já existem por time em $eventos
+        $golsEvA = 0;
+        $golsEvB = 0;
+        foreach ($eventos as $ev) {
+            $tipo = $ev['tipo'] ?? 'gol';
+            $tId  = (int)($ev['time_id'] ?? 0);
+            if ($tipo === 'gol') {
+                if ($tId === $timeAId) $golsEvA++;
+                else if ($tId === $timeBId) $golsEvB++;
+            } else if ($tipo === 'gol_contra') {
+                if ($tId === $timeAId) $golsEvB++;
+                else if ($tId === $timeBId) $golsEvA++;
+            }
+        }
+
+        $houveInsercao = false;
+
+        // Se faltam gols para o Time A, sintetiza e persiste
+        if ($golsEvA < $placarA) {
+            $faltamA = $placarA - $golsEvA;
+            $statsGolsA = $this->db->fetchAll("
+                SELECT ep.jogador_id, ep.gols
+                FROM campeonato_estatisticas_partida ep
+                WHERE ep.partida_id = ? AND ep.time_id = ? AND ep.gols > 0
+            ", [$id, $timeAId]);
+
+            $golsPorJogEvA = [];
+            foreach ($eventos as $ev) {
+                if (($ev['tipo'] ?? '') === 'gol' && (int)$ev['time_id'] === $timeAId) {
+                    $jid = (int)$ev['jogador_id'];
+                    $golsPorJogEvA[$jid] = ($golsPorJogEvA[$jid] ?? 0) + 1;
+                }
+            }
+
+            $candidatosA = [];
+            foreach ($statsGolsA as $sga) {
+                $jid = (int)$sga['jogador_id'];
+                $sobrando = (int)$sga['gols'] - ($golsPorJogEvA[$jid] ?? 0);
+                for ($k = 0; $k < $sobrando; $k++) {
+                    $candidatosA[] = $jid;
+                }
+            }
+
+            if (count($candidatosA) < $faltamA) {
+                $idsTimeA = array_column($timeA, 'jogador_id');
+                while (count($candidatosA) < $faltamA) {
+                    $candidatosA[] = !empty($idsTimeA) ? $idsTimeA[array_rand($idsTimeA)] : (int)($partida['goleiro_timeA_id'] ?? 0);
+                }
+            }
+
+            for ($i = 0; $i < $faltamA; $i++) {
+                $jogId = $candidatosA[$i] ?? 0;
+                if ($jogId > 0) {
+                    $this->db->execute("
+                        INSERT INTO campeonato_eventos_partida
+                            (partida_id, jogador_id, time_id, tipo, minuto, assist_por_jogador_id)
+                        VALUES (?, ?, ?, 'gol', 0, NULL)
+                    ", [$id, $jogId, $timeAId]);
+                    $houveInsercao = true;
+                }
+            }
+        }
+
+        // Se faltam gols para o Time B, sintetiza e persiste
+        if ($golsEvB < $placarB) {
+            $faltamB = $placarB - $golsEvB;
+            $statsGolsB = $this->db->fetchAll("
+                SELECT ep.jogador_id, ep.gols
+                FROM campeonato_estatisticas_partida ep
+                WHERE ep.partida_id = ? AND ep.time_id = ? AND ep.gols > 0
+            ", [$id, $timeBId]);
+
+            $golsPorJogEvB = [];
+            foreach ($eventos as $ev) {
+                if (($ev['tipo'] ?? '') === 'gol' && (int)$ev['time_id'] === $timeBId) {
+                    $jid = (int)$ev['jogador_id'];
+                    $golsPorJogEvB[$jid] = ($golsPorJogEvB[$jid] ?? 0) + 1;
+                }
+            }
+
+            $candidatosB = [];
+            foreach ($statsGolsB as $sgb) {
+                $jid = (int)$sgb['jogador_id'];
+                $sobrando = (int)$sgb['gols'] - ($golsPorJogEvB[$jid] ?? 0);
+                for ($k = 0; $k < $sobrando; $k++) {
+                    $candidatosB[] = $jid;
+                }
+            }
+
+            if (count($candidatosB) < $faltamB) {
+                $idsTimeB = array_column($timeB, 'jogador_id');
+                while (count($candidatosB) < $faltamB) {
+                    $candidatosB[] = !empty($idsTimeB) ? $idsTimeB[array_rand($idsTimeB)] : (int)($partida['goleiro_timeB_id'] ?? 0);
+                }
+            }
+
+            for ($i = 0; $i < $faltamB; $i++) {
+                $jogId = $candidatosB[$i] ?? 0;
+                if ($jogId > 0) {
+                    $this->db->execute("
+                        INSERT INTO campeonato_eventos_partida
+                            (partida_id, jogador_id, time_id, tipo, minuto, assist_por_jogador_id)
+                        VALUES (?, ?, ?, 'gol', 0, NULL)
+                    ", [$id, $jogId, $timeBId]);
+                    $houveInsercao = true;
+                }
+            }
+        }
+
+        // Se eventos não tinham cartões mas stats tinham, sintetiza cartões
+        $cardsEvCount = 0;
+        foreach ($eventos as $ev) {
+            if (in_array($ev['tipo'] ?? '', ['cartao_amarelo', 'cartao_azul', 'cartao_vermelho'])) {
+                $cardsEvCount++;
+            }
+        }
+        if ($cardsEvCount === 0) {
+            $statsCards = $this->db->fetchAll("
+                SELECT ep.jogador_id, ep.time_id, ep.cartoes_amarelos, ep.cartoes_azuis, ep.cartoes_vermelhos
+                FROM campeonato_estatisticas_partida ep
+                WHERE ep.partida_id = ? AND (ep.cartoes_amarelos > 0 OR ep.cartoes_azuis > 0 OR ep.cartoes_vermelhos > 0)
+            ", [$id]);
+            foreach ($statsCards as $sc) {
+                $jid = (int)$sc['jogador_id'];
+                $tid = (int)$sc['time_id'];
+                for ($c = 0; $c < (int)$sc['cartoes_amarelos']; $c++) {
+                    $this->db->execute("INSERT INTO campeonato_eventos_partida (partida_id, jogador_id, time_id, tipo, minuto) VALUES (?, ?, ?, 'cartao_amarelo', 0)", [$id, $jid, $tid]);
+                    $houveInsercao = true;
+                }
+                for ($c = 0; $c < (int)$sc['cartoes_azuis']; $c++) {
+                    $this->db->execute("INSERT INTO campeonato_eventos_partida (partida_id, jogador_id, time_id, tipo, minuto) VALUES (?, ?, ?, 'cartao_azul', 0)", [$id, $jid, $tid]);
+                    $houveInsercao = true;
+                }
+                for ($c = 0; $c < (int)$sc['cartoes_vermelhos']; $c++) {
+                    $this->db->execute("INSERT INTO campeonato_eventos_partida (partida_id, jogador_id, time_id, tipo, minuto) VALUES (?, ?, ?, 'cartao_vermelho', 0)", [$id, $jid, $tid]);
+                    $houveInsercao = true;
+                }
+            }
+        }
+
+        if ($houveInsercao) {
+            $eventos = $this->db->fetchAll("
+                SELECT ev.*,
+                       COALESCE(j.nome, 'Atleta / Goleiro') AS jogador_nome,
+                       COALESCE(j.nome, 'Atleta / Goleiro') AS nome_jogador,
+                       ev.minuto * 60 AS tempo_segundos,
+                       ja.nome AS nome_assistente
+                FROM campeonato_eventos_partida ev
+                LEFT JOIN jogadores j  ON j.id  = ev.jogador_id
+                LEFT JOIN jogadores ja ON ja.id = ev.assist_por_jogador_id
+                WHERE ev.partida_id = ?
+                ORDER BY ev.minuto ASC, ev.id ASC
+            ", [$id]);
+        }
+
+        // Monta mapa jogador->time a partir do elenco para corrigir time_id=0
         $jogadorTimeMap = [];
         foreach ($elenco as $j) {
             $jogadorTimeMap[(int)$j['jogador_id']] = (int)$j['time_id'];
         }
 
-        // Resolve time_id=0 nos eventos (bug antigo)
-        $timeAId = (int)$partida['timeA_id'];
-        $timeBId = (int)$partida['timeB_id'];
+        // Resolve time_id=0 nos eventos
         foreach ($eventos as &$ev) {
             if ((int)$ev['time_id'] === 0) {
                 $jogId = (int)$ev['jogador_id'];
@@ -2123,11 +2856,14 @@ class RodadaController
     private function formatRodada(array $r): array
     {
         return [
-            'id'             => (int)$r['id'],
-            'liga_id'        => $r['liga_id'] ? (int)$r['liga_id'] : null,
-            'campeonato_id'  => $r['campeonato_id'] ? (int)$r['campeonato_id'] : null,
-            'data'           => $r['data'],
-            'status'         => $r['status'] ?? 'aberta',
+            'id'                 => (int)$r['id'],
+            'liga_id'            => $r['liga_id'] ? (int)$r['liga_id'] : null,
+            'campeonato_id'      => $r['campeonato_id'] ? (int)$r['campeonato_id'] : null,
+            'data'               => $r['data'],
+            'status'             => $r['status'] ?? 'aberta',
+            'num_times'          => isset($r['num_times']) ? (int)$r['num_times'] : 4,
+            'jogadores_por_time' => isset($r['jogadores_por_time']) ? (int)$r['jogadores_por_time'] : 5,
+            'config_times'       => !empty($r['config_times']) ? (is_string($r['config_times']) ? json_decode($r['config_times'], true) : $r['config_times']) : null,
         ];
     }
 

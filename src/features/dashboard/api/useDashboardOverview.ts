@@ -23,6 +23,50 @@ export interface DashboardOverviewData {
     } | null;
     partidas_ultima_rodada: number;
   } | null;
+  destaques_racha?: {
+    artilheiro: {
+      id: number;
+      nome: string;
+      foto_url: string | null;
+      gols: number;
+      jogos?: number;
+    } | null;
+    mvp: {
+      id: number;
+      nome: string;
+      foto_url: string | null;
+      total_mvps: number;
+    } | null;
+    garcom: {
+      id: number;
+      nome: string;
+      foto_url: string | null;
+      assistencias: number;
+      jogos?: number;
+    } | null;
+  } | null;
+  ultimo_campeonato?: {
+    id: number;
+    nome: string;
+    formato: string;
+    time_campeao: {
+      id: number;
+      nome: string;
+      escudo: string | null;
+    } | null;
+    artilheiro: {
+      id: number;
+      nome: string;
+      foto_url: string | null;
+      gols: number;
+    } | null;
+    mvp: {
+      id: number;
+      nome: string;
+      foto_url: string | null;
+      total: string | number;
+    } | null;
+  } | null;
   destaques: {
     mvp: {
       id: number;
@@ -65,6 +109,8 @@ export interface DashboardOverviewData {
   ultima_rodada: {
     rodada_id: number | null;
     data: string | null;
+    campeonato_id?: number | null;
+    is_rachao?: boolean;
     campeonato_nome: string | null;
     partidas: Array<{
       id: number;

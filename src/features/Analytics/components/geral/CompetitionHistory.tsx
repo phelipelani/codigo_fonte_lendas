@@ -13,7 +13,7 @@ export const CompetitionHistory = memo(({ historico }: { historico: any[] }) => 
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.55 }}
-      className="w-full rounded-2xl border border-white/10 bg-[#0d1623] p-4 md:p-5 h-full flex flex-col justify-between shadow-xl"
+      className="w-full rounded-2xl border border-[#273244] bg-[#111722]/95 backdrop-blur-md p-4 md:p-5 h-full flex flex-col justify-between shadow-xl"
     >
       <div>
         {/* Header */}
@@ -145,7 +145,7 @@ export const CompetitionHistory = memo(({ historico }: { historico: any[] }) => 
                   return (
                     <div
                       key={h.id}
-                      className="flex items-center justify-between p-3 rounded-xl bg-surfaceElevated/40 border border-white/5"
+                      className="flex items-center justify-between p-3 rounded-xl bg-[#1C2635]/40 border border-white/5"
                     >
                       <div className="flex items-center gap-2.5">
                         <div

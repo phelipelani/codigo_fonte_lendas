@@ -1,7 +1,8 @@
+// Arquivo: src/features/rodadas/routes/GerenciarRodadaPage.tsx
 import * as React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Loader2, ChevronLeft, Users, SlidersHorizontal, Shuffle, CheckCircle } from 'lucide-react';
+import { Loader2, ChevronLeft, Users, Shuffle, CheckCircle, SlidersHorizontal, Scale } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Step } from '@/components/shared/Stepper';
 import { useQuery } from '@tanstack/react-query';
@@ -10,119 +11,166 @@ import api from '@/api';
 // Componentes das Etapas
 import { useRodadaJogadores } from '../api/useRodadaJogadores';
 import { JogadorSyncStep } from '../components/JogadorSyncStep';
-import { NotasJogadoresStep } from '../components/NotasJogadoresStep';
+import { ParticipantesRachaoStep } from '../components/ParticipantesRachaoStep';
 import { MontarTimesManualStep } from '../components/MontarTimesManualStep';
 import { ResultadoTimesStep } from '../components/ResultadoTimesStep';
 import { RodadaFinalizadaView } from '../components/RodadaFinalizadaView';
 
-import { useUpdateJogadoresBatch } from '@/features/jogadores/api/useUpdateJogadoresBatch';
 import { Jogador } from '@/@types';
 import { TimeManual, useSaveTimes } from '../api/useSaveTimes';
+import { useSyncJogadores } from '../api/useSyncJogadores';
+import { JogadorComMarcacoes, sorteiarTimesAutomatico } from '../utils/sorteioAutomatico';
 import { useLiga } from '@/features/ligas/api/useLigas';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 
 enum RodadaStep {
   SyncJogadores = 1,
-  AjustarNotas = 2,
+  Participantes = 2,
   MontarManual = 3,
   ExibirTimes = 4,
 }
 
 const STEPS: Step[] = [
-  { id: 1, label: 'Sincronizar', description: 'Lista de jogadores' },
-  { id: 2, label: 'Ajustar Notas', description: 'Nível dos jogadores' },
-  { id: 3, label: 'Sortear Times', description: 'Montar os times' },
-  { id: 4, label: 'Confirmar', description: 'Times sorteados' },
+  { id: 1, label: 'Sincronizar', description: 'Lista de participantes' },
+  { id: 2, label: 'Participantes', description: 'Overall oficial e marcações' },
+  { id: 3, label: 'Sortear Times', description: 'Composição das equipes' },
+  { id: 4, label: 'Confirmar', description: 'Escalação e transparência' },
 ];
 
 export const GerenciarRodadaPage = () => {
-  const { id, rodadaId } = useParams<{ id: string; rodadaId: string }>();
+  const { id, rodadaId } = useParams<{ id: string; rodadaId?: string }>();
   const navigate = useNavigate();
-  const idRodada = Number(rodadaId);
-  const idLiga = Number(id);
+  const idRodada = Number(rodadaId || id);
+  const idLiga = Number(rodadaId ? id : 0);
 
-  const [originalJogadores, setOriginalJogadores] = React.useState<Jogador[]>([]);
+  const [participantes, setParticipantes] = React.useState<JogadorComMarcacoes[]>([]);
   const [currentStep, setCurrentStep] = React.useState<RodadaStep>(RodadaStep.SyncJogadores);
-  const [jogadoresPorTime, setJogadoresPorTime] = React.useState(6);
+  const [jogadoresPorTime, setJogadoresPorTime] = React.useState(5);
 
   // Hooks de API
   const { data: liga } = useLiga(idLiga);
-  
+
   const { data: rodadaInfo, isLoading: loadingInfo } = useQuery({
     queryKey: ['rodada', idRodada],
-    queryFn: async () => (await api.get(`/rodadas/${idRodada}`)).data
+    queryFn: async () => (await api.get(`/rodadas/${idRodada}`)).data,
   });
 
   const { data: jogadoresNaRodada, isLoading: isLoadingJogadores, isSuccess } = useRodadaJogadores(idRodada);
-  
-  const updateBatchMutation = useUpdateJogadoresBatch(idRodada);
+
   const saveTimesMutation = useSaveTimes(idRodada);
+  const syncJogadoresMutation = useSyncJogadores(idRodada);
+
+  // Adicionar participante avulso diretamente na Etapa 2
+  const handleAdicionarParticipante = (novo: Jogador) => {
+    if (participantes.some((p) => p.id === novo.id)) {
+      toast.error(`${novo.nome} já está na lista deste rachão.`);
+      return;
+    }
+    const novaLista = [...participantes, novo as JogadorComMarcacoes];
+    setParticipantes(novaLista);
+    syncJogadoresMutation.mutate({
+      jogador_ids: novaLista.map((j) => j.id),
+    });
+    toast.success(`${novo.nome} adicionado ao rachão!`);
+  };
+
+  // Remover participante na Etapa 2
+  const handleRemoverParticipante = (id: number) => {
+    const novaLista = participantes.filter((p) => p.id !== id);
+    setParticipantes(novaLista);
+    syncJogadoresMutation.mutate({
+      jogador_ids: novaLista.map((j) => j.id),
+    });
+    toast.info('Jogador removido do rachão.');
+  };
+
+  // Sincronizar jogadoresPorTime da configuração do rachão
+  React.useEffect(() => {
+    if (rodadaInfo?.jogadores_por_time) {
+      setJogadoresPorTime(rodadaInfo.jogadores_por_time);
+    }
+  }, [rodadaInfo]);
 
   // Definir passo inicial
   React.useEffect(() => {
     if (rodadaInfo?.status !== 'finalizada' && isSuccess && jogadoresNaRodada) {
       if (jogadoresNaRodada.length > 0) {
-        setOriginalJogadores(jogadoresNaRodada);
-        setCurrentStep(RodadaStep.AjustarNotas);
+        setParticipantes(jogadoresNaRodada as JogadorComMarcacoes[]);
+        setCurrentStep(RodadaStep.Participantes);
       } else {
-        setOriginalJogadores([]);
+        setParticipantes([]);
         setCurrentStep(RodadaStep.SyncJogadores);
       }
     }
-  }, [rodadaId, isSuccess, jogadoresNaRodada, rodadaInfo]);
+  }, [idRodada, isSuccess, jogadoresNaRodada, rodadaInfo]);
 
-  // Handlers
-  const handleSalvarESortear = async (jogadoresAtualizados: Jogador[]) => {
+  // Executa o sorteio balanceado com as marcações do evento
+  const executarSorteio = async (jogadoresAlvo?: JogadorComMarcacoes[]) => {
     try {
-      await updateBatchMutation.mutateAsync({
-        originais: originalJogadores,
-        atualizados: jogadoresAtualizados,
-      });
-      setOriginalJogadores(jogadoresAtualizados);
-      await executarSorteio(jogadoresAtualizados);
-    } catch (error) {
-      console.error('Erro no fluxo de sorteio:', error);
-    }
-  };
+      const listaAlvo = jogadoresAlvo || participantes;
+      if (listaAlvo.length < 4) {
+        toast.error('Adicione pelo menos 4 atletas para sortear.');
+        return;
+      }
 
-  // Executa o sorteio (separado para poder re-sortear)
-  const executarSorteio = async (jogadoresParaSortear?: Jogador[]) => {
-    try {
-      const jogadoresAlvo = jogadoresParaSortear || originalJogadores;
-      const { sorteiarTimesAutomatico } = await import('../utils/sorteioAutomatico');
-      const timesSorteados = sorteiarTimesAutomatico(jogadoresAlvo, jogadoresPorTime);
+      const numTimesConfig = rodadaInfo?.num_times || rodadaInfo?.config_times?.length;
+      const resultado = sorteiarTimesAutomatico(listaAlvo, jogadoresPorTime, numTimesConfig);
+      if (resultado.times.length === 0) {
+        toast.error('Não foi possível formar times com a configuração atual.');
+        return;
+      }
 
+      if (resultado.avisos.length > 0) {
+        resultado.avisos.forEach((aviso) => toast.info(aviso));
+      }
+
+      const configTimes = rodadaInfo?.config_times;
+
+      // Prepara payload com fotografia histórica de Overall e marcações do evento
       const payload = {
-        times: timesSorteados.map((t, index) => ({
-          nome: `Time ${index + 1}`,
-          jogadores: t.jogadores.map((j) => ({ id: j.id })),
+        times: resultado.times.map((t, idx) => ({
+          nome: configTimes && configTimes[idx] ? configTimes[idx].nome : t.nome,
+          jogadores: t.jogadores.map((j) => ({
+            id: j.id,
+            is_craque: !!j.is_craque,
+            is_pe_de_rato: !!j.is_pe_de_rato,
+            overall_snapshot: j.overall_snapshot ?? (j.nivel || null),
+          })),
         })),
       };
 
       await saveTimesMutation.mutateAsync(payload);
+      setParticipantes(listaAlvo);
       setCurrentStep(RodadaStep.ExibirTimes);
     } catch (error) {
-      console.error('Erro ao sortear:', error);
+      console.error('Erro ao sortear times:', error);
     }
   };
 
-  const handleSalvarEMontarManual = (jogadoresAtualizados: Jogador[]) => {
-    updateBatchMutation.mutate(
-      { originais: originalJogadores, atualizados: jogadoresAtualizados },
-      {
-        onSuccess: () => {
-          setOriginalJogadores(jogadoresAtualizados);
-          setCurrentStep(RodadaStep.MontarManual);
-        },
-      }
-    );
+  // Salvar marcações e sortear
+  const handleSalvarESortear = async (jogadoresAtualizados: JogadorComMarcacoes[]) => {
+    setParticipantes(jogadoresAtualizados);
+    await executarSorteio(jogadoresAtualizados);
   };
 
+  // Ir para montagem manual
+  const handleIrParaMontarManual = (jogadoresAtualizados: JogadorComMarcacoes[]) => {
+    setParticipantes(jogadoresAtualizados);
+    setCurrentStep(RodadaStep.MontarManual);
+  };
+
+  // Confirmar montagem manual
   const handleConfirmarTimesManuais = (times: TimeManual[]) => {
     const payload = {
       times: times.map((t) => ({
         nome: t.nome,
-        jogadores: t.jogadores.map((j) => ({ id: j.id })),
+        jogadores: t.jogadores.map((j) => ({
+          id: j.id,
+          is_craque: !!j.is_craque,
+          is_pe_de_rato: !!j.is_pe_de_rato,
+          overall_snapshot: j.overall_snapshot ?? (j.nivel || null),
+        })),
       })),
     };
 
@@ -135,34 +183,54 @@ export const GerenciarRodadaPage = () => {
   const renderStepContent = () => {
     if (loadingInfo) {
       return (
-        <div className="flex items-center justify-center p-12">
-          <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
+        <div className="flex flex-col items-center justify-center p-12 gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-[#FF087F]" />
+          <span className="text-xs font-sport uppercase tracking-wider text-[#9AA7B8]">
+            Carregando rodada...
+          </span>
         </div>
       );
     }
 
     switch (currentStep) {
       case RodadaStep.SyncJogadores:
-        return <JogadorSyncStep rodadaId={idRodada} onNext={() => setCurrentStep(RodadaStep.AjustarNotas)} />;
-      
-      case RodadaStep.AjustarNotas:
-        if (isLoadingJogadores) return <div className="flex justify-center p-8"><Loader2 className="animate-spin text-cyan-400" /></div>;
         return (
-          <NotasJogadoresStep
-            jogadores={jogadoresNaRodada || []}
+          <JogadorSyncStep
+            rodadaId={idRodada}
+            onNext={() => setCurrentStep(RodadaStep.Participantes)}
+          />
+        );
+
+      case RodadaStep.Participantes:
+        if (isLoadingJogadores) {
+          return (
+            <div className="flex flex-col items-center justify-center p-12 gap-3">
+              <Loader2 className="animate-spin text-[#FF087F]" size={28} />
+              <span className="text-xs font-sport uppercase tracking-wider text-[#9AA7B8]">
+                Carregando participantes da rodada...
+              </span>
+            </div>
+          );
+        }
+        return (
+          <ParticipantesRachaoStep
+            jogadores={participantes.length > 0 ? participantes : ((jogadoresNaRodada || []) as JogadorComMarcacoes[])}
             jogadoresPorTime={jogadoresPorTime}
-            setJogadoresPorTime={setJogadoresPorTime}
+            numTimes={rodadaInfo?.num_times || rodadaInfo?.config_times?.length}
             onSortearAuto={handleSalvarESortear}
-            onMontarManual={handleSalvarEMontarManual}
-            isLoading={updateBatchMutation.isPending}
+            onMontarManual={handleIrParaMontarManual}
+            onAdicionarJogador={handleAdicionarParticipante}
+            onRemoverJogador={handleRemoverParticipante}
+            isLoading={saveTimesMutation.isPending}
           />
         );
 
       case RodadaStep.MontarManual:
         return (
           <MontarTimesManualStep
-            jogadores={originalJogadores}
+            jogadores={participantes}
             jogadoresPorTime={jogadoresPorTime}
+            numTimesConfig={rodadaInfo?.num_times || rodadaInfo?.config_times?.length}
             onConfirmar={handleConfirmarTimesManuais}
             isLoading={saveTimesMutation.isPending}
           />
@@ -174,41 +242,42 @@ export const GerenciarRodadaPage = () => {
             rodadaId={idRodada}
             ligaId={idLiga}
             onResortear={() => executarSorteio()}
+            onAjustarManual={() => setCurrentStep(RodadaStep.MontarManual)}
             isRessorteando={saveTimesMutation.isPending}
           />
         );
-        
+
       default:
-        return <div className="text-red-400">Passo inválido</div>;
+        return <div className="text-[#EF4444] font-sport uppercase">Passo inválido</div>;
     }
   };
 
   // Rodada Finalizada View
   if (rodadaInfo?.status === 'finalizada') {
     return (
-      <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
-        <div className="mb-6">
+      <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+        <div>
           <Button
             variant="ghost"
             size="sm"
-            className="mb-4 text-cyan-100/50 hover:text-cyan-100 hover:bg-cyan-500/10"
+            className="mb-3 bg-[#1C2635] border border-[#273244] text-[#9AA7B8] hover:text-white font-sport uppercase tracking-wider text-xs"
             onClick={() => navigate(-1)}
           >
-            <ChevronLeft className="mr-2 h-4 w-4" /> Voltar
+            <ChevronLeft className="mr-1.5 h-4 w-4" /> Voltar
           </Button>
-          <h1 className="text-3xl md:text-4xl font-black">
-            <span className="bg-gradient-to-r from-emerald-300 via-teal-200 to-emerald-300 bg-clip-text text-transparent">
-              Resumo da Rodada
-            </span>
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-sport font-black uppercase tracking-wider text-white">
+            Resumo da Rodada
           </h1>
-          <p className="mt-2 text-cyan-100/50 text-sm">Esta rodada já foi encerrada. Confira o histórico dos jogos.</p>
+          <p className="mt-1 text-xs sm:text-sm text-[#9AA7B8]">
+            Esta rodada já foi encerrada. Confira a súmula e histórico dos jogos.
+          </p>
         </div>
         <RodadaFinalizadaView rodadaId={idRodada} />
       </div>
     );
   }
 
-  // Stepper customizado inline
+  // Stepper oficial FutLendas
   const renderStepper = () => (
     <div className="flex items-center justify-between mb-8 overflow-x-auto pb-2">
       {STEPS.map((step, index) => {
@@ -216,26 +285,42 @@ export const GerenciarRodadaPage = () => {
         const isCurrent = currentStep === step.id;
         const icons = [Users, SlidersHorizontal, Shuffle, CheckCircle];
         const Icon = icons[index];
-        
+
         return (
           <React.Fragment key={step.id}>
             <div className="flex flex-col items-center min-w-[80px]">
-              <div className={cn(
-                "w-12 h-12 rounded-xl flex items-center justify-center transition-all",
-                isCompleted 
-                  ? "bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30"
-                  : isCurrent
-                  ? "bg-gradient-to-br from-cyan-500 to-teal-600 text-white shadow-lg shadow-cyan-500/30"
-                  : "bg-[#0d1f35] border border-cyan-500/20 text-cyan-100/30"
-              )}>
-                {isCompleted ? <CheckCircle size={20} /> : <Icon size={20} />}
+              <div
+                className={cn(
+                  'w-11 h-11 rounded-2xl flex items-center justify-center transition-all',
+                  isCompleted
+                    ? 'bg-gradient-to-br from-[#A3FF12] to-[#22C55E] text-[#080B12] shadow-lg shadow-[#A3FF12]/20 font-black'
+                    : isCurrent
+                    ? 'bg-gradient-to-br from-[#FF087F] to-[#E0066F] text-white shadow-lg shadow-[#FF087F]/30'
+                    : 'bg-[#1C2635] border border-[#273244] text-[#9AA7B8]/40'
+                )}
+              >
+                {isCompleted ? <CheckCircle size={18} strokeWidth={2.5} /> : <Icon size={18} />}
               </div>
-              <span className={cn("mt-2 text-xs font-bold text-center", isCurrent ? "text-cyan-300" : isCompleted ? "text-emerald-400" : "text-cyan-100/30")}>
+              <span
+                className={cn(
+                  'mt-2 text-xs font-sport uppercase tracking-wider text-center',
+                  isCurrent
+                    ? 'font-black text-[#FF087F]'
+                    : isCompleted
+                    ? 'font-bold text-[#A3FF12]'
+                    : 'font-semibold text-[#9AA7B8]/50'
+                )}
+              >
                 {step.label}
               </span>
             </div>
             {index < STEPS.length - 1 && (
-              <div className={cn("flex-1 h-0.5 mx-2 rounded transition-all", isCompleted ? "bg-gradient-to-r from-emerald-500 to-teal-500" : "bg-cyan-500/20")} />
+              <div
+                className={cn(
+                  'flex-1 h-0.5 mx-2 rounded-full transition-all',
+                  isCompleted ? 'bg-gradient-to-r from-[#A3FF12] to-[#FF087F]' : 'bg-[#273244]'
+                )}
+              />
             )}
           </React.Fragment>
         );
@@ -244,31 +329,38 @@ export const GerenciarRodadaPage = () => {
   );
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
-      <div className="mb-6">
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      <div>
         <Button
           variant="ghost"
           size="sm"
-          className="mb-4 text-cyan-100/50 hover:text-cyan-100 hover:bg-cyan-500/10"
+          className="mb-3 bg-[#1C2635] border border-[#273244] text-[#9AA7B8] hover:text-white font-sport uppercase tracking-wider text-xs"
           onClick={() => navigate(-1)}
         >
-          <ChevronLeft className="mr-2 h-4 w-4" /> Voltar
+          <ChevronLeft className="mr-1.5 h-4 w-4" /> Voltar
         </Button>
-        <h1 className="text-3xl md:text-4xl font-black">
-          <span className="bg-gradient-to-r from-cyan-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">Gerenciar Rodada</span>
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-sport font-black uppercase tracking-wider text-[#F4F6FA]">
+          Gerenciar Rachão / Rodada
         </h1>
+        <p className="text-xs sm:text-sm text-[#9AA7B8] mt-0.5">
+          {liga ? `${liga.nome} • ` : ''}Sorteio balanceado por Overall oficial e marcações de evento
+        </p>
       </div>
 
-      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>{renderStepper()}</motion.div>
+      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
+        {renderStepper()}
+      </motion.div>
 
       <motion.div
-        key={`${rodadaId}-${currentStep}`}
-        initial={{ opacity: 0, x: 20 }}
-        animate={{ opacity: 1, x: 0 }}
-        className="min-h-[500px] rounded-2xl border border-cyan-500/20 bg-[#0a1628]/50 backdrop-blur-md p-4 md:p-8"
+        key={`${idRodada}-${currentStep}`}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="min-h-[500px] rounded-2xl border border-[#273244] bg-[#111722] backdrop-blur-md p-4 md:p-8 shadow-xl"
       >
         {renderStepContent()}
       </motion.div>
     </div>
   );
 };
+
+export default GerenciarRodadaPage;

@@ -123,6 +123,10 @@ class AuthController
             session_start();
         }
         $state = bin2hex(random_bytes(16));
+        $origin = $_GET['origin'] ?? '';
+        if (!empty($origin) && preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#', $origin)) {
+            $state .= '.' . rtrim(strtr(base64_encode($origin), '+/', '-_'), '=');
+        }
         $_SESSION['oauth_state'] = $state;
 
         // Se veio com token de convite na query, salva na session para usar no callback
@@ -166,6 +170,15 @@ class AuthController
         }
         $state        = $_GET['state']              ?? '';
         $sessionState = $_SESSION['oauth_state']    ?? '';
+
+        $customOrigin = null;
+        if (strpos($state, '.') !== false) {
+            [$cleanState, $encodedOrigin] = explode('.', $state, 2);
+            $decodedOrigin = base64_decode(strtr($encodedOrigin, '-_', '+/'));
+            if ($decodedOrigin && preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#', $decodedOrigin)) {
+                $customOrigin = $decodedOrigin;
+            }
+        }
 
         if (empty($state) || empty($sessionState) || !hash_equals($sessionState, $state)) {
             // Ignorado por questões de compatibilidade de sessão cross-domain
@@ -311,7 +324,13 @@ class AuthController
         // APK (Capacitor): volta por deep link (esquema custom); web: URL normal.
         $app = !empty($_SESSION['oauth_app']);
         unset($_SESSION['oauth_app']);
-        $base = $app ? (($_ENV['APP_SCHEME'] ?? 'futlendas') . '://') : ($this->frontendUrl . '/');
+        if ($app) {
+            $base = ($_ENV['APP_SCHEME'] ?? 'futlendas') . '://';
+        } elseif (!empty($customOrigin)) {
+            $base = rtrim($customOrigin, '/') . '/';
+        } else {
+            $base = $this->frontendUrl . '/';
+        }
         header('Location: ' . $base . 'auth/callback#token=' . urlencode($token));
         exit;
     }

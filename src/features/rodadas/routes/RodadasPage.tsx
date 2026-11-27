@@ -1,7 +1,7 @@
 // Arquivo: src/features/rodadas/routes/RodadasPage.tsx
 import * as React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Loader2, AlertTriangle, Plus, Calendar, ChevronLeft, CheckCircle, Clock } from 'lucide-react';
+import { Loader2, AlertTriangle, Plus, Calendar, ChevronLeft, CheckCircle, Clock, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
 import { Rodada } from '@/@types';
@@ -11,7 +11,7 @@ import { useDeleteRodada } from '../api/useDeleteRodada';
 import { RodadaCreateModal } from '../components/RodadaCreateModal';
 import { RodadaEditModal } from '../components/RodadaEditModal';
 import { RodadaCard } from '../components/RodadaCard';
-import { cn, getApiDateTimestamp } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 export const RodadasPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -19,7 +19,7 @@ export const RodadasPage = () => {
   const ligaId = Number(id);
 
   const { data: liga, isLoading: isLoadingLiga } = useLiga(ligaId);
-  const { data: rodadas, isLoading: isLoadingRodadas, isError, error } = useRodadas(ligaId);
+  const { data: rodadas, isLoading: isLoadingRodadas, isError, error, refetch } = useRodadas(ligaId);
   const deleteMutation = useDeleteRodada();
 
   const [isCreateModalOpen, setIsCreateModalOpen] = React.useState(false);
@@ -47,34 +47,32 @@ export const RodadasPage = () => {
   }, [rodadas]);
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       {/* Header */}
-      <div className="mb-6">
+      <div>
         <Button
           variant="ghost"
           size="sm"
-          className="mb-4 text-cyan-100/50 hover:text-cyan-100 hover:bg-cyan-500/10"
+          className="mb-3 bg-[#1C2635] border border-[#273244] text-[#9AA7B8] hover:text-white font-sport uppercase tracking-wider text-xs"
           onClick={() => navigate('/ligas')}
         >
-          <ChevronLeft className="mr-2 h-4 w-4" />
+          <ChevronLeft className="mr-1.5 h-4 w-4" />
           Voltar para Ligas
         </Button>
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-3xl md:text-4xl font-black">
-              <span className="bg-gradient-to-r from-cyan-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">
-                {isLoadingLiga ? 'Carregando...' : liga?.nome}
-              </span>
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-sport font-black uppercase tracking-wider text-[#F4F6FA]">
+              {isLoadingLiga ? 'Carregando Liga...' : liga?.nome}
             </h1>
-            <p className="text-cyan-100/50 text-sm mt-1">
-              Gerencie as rodadas desta liga
+            <p className="text-[#9AA7B8] text-xs sm:text-sm mt-0.5">
+              Gerencie e acompanhe as rodadas da liga oficial
             </p>
           </div>
 
           <Button 
             onClick={() => setIsCreateModalOpen(true)} 
-            className="bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white font-bold shadow-lg shadow-cyan-500/25 border border-cyan-400/20"
+            className="bg-gradient-to-r from-[#FF087F] to-[#E0066F] hover:opacity-95 text-white font-sport font-black uppercase tracking-wider shadow-lg shadow-[#FF087F]/20 border border-[#FF087F]/30"
           >
             <Plus className="mr-2 h-5 w-5" />
             NOVA RODADA
@@ -84,22 +82,28 @@ export const RodadasPage = () => {
 
       {/* Stats Cards */}
       {rodadas && rodadas.length > 0 && (
-        <div className="grid grid-cols-3 gap-3 mb-6">
+        <div className="grid grid-cols-3 gap-3">
           {[
-            { value: stats.total, label: 'Total', color: 'text-white', icon: Calendar },
-            { value: stats.abertas, label: 'Abertas', color: 'text-cyan-400', icon: Clock },
-            { value: stats.finalizadas, label: 'Finalizadas', color: 'text-emerald-400', icon: CheckCircle },
+            { value: stats.total, label: 'Total', color: 'text-[#FF087F]', icon: Calendar, border: 'border-[#FF087F]/30' },
+            { value: stats.abertas, label: 'Abertas', color: 'text-[#A3FF12]', icon: Clock, border: 'border-[#A3FF12]/30' },
+            { value: stats.finalizadas, label: 'Finalizadas', color: 'text-[#22C55E]', icon: CheckCircle, border: 'border-[#22C55E]/30' },
           ].map((stat, i) => (
             <motion.div
               key={stat.label}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.05 }}
-              className="p-3 rounded-xl border border-cyan-500/20 bg-[#0a1628]/40 backdrop-blur-md text-center"
+              className={cn("p-4 rounded-2xl border bg-[#111722] backdrop-blur-md shadow-md", stat.border)}
             >
-              <stat.icon size={16} className={cn("mx-auto mb-1", stat.color)} />
-              <div className={cn("text-2xl font-black", stat.color)}>{stat.value}</div>
-              <div className="text-[10px] text-cyan-100/50 uppercase">{stat.label}</div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-sport font-bold uppercase tracking-widest text-[#9AA7B8]">
+                  {stat.label}
+                </span>
+                <stat.icon size={15} className={stat.color} />
+              </div>
+              <div className={cn("text-3xl font-sport font-black tabular-nums", stat.color)}>
+                {stat.value}
+              </div>
             </motion.div>
           ))}
         </div>
@@ -109,15 +113,15 @@ export const RodadasPage = () => {
       {isLoadingRodadas && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="rounded-xl border border-cyan-500/20 bg-[#0a1628]/40 p-4 animate-pulse">
-              <div className="flex gap-3 mb-4">
-                <div className="h-16 w-16 rounded-xl bg-cyan-500/10" />
-                <div className="flex-1">
-                  <div className="h-5 w-24 rounded bg-cyan-500/10 mb-2" />
-                  <div className="h-4 w-32 rounded bg-cyan-500/10" />
+            <div key={i} className="rounded-2xl border border-[#273244] bg-[#111722] p-5 animate-pulse space-y-4">
+              <div className="flex gap-4">
+                <div className="h-16 w-16 rounded-xl bg-[#1C2635]" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-5 w-3/4 rounded-lg bg-[#1C2635]" />
+                  <div className="h-4 w-1/2 rounded-lg bg-[#1C2635]" />
                 </div>
               </div>
-              <div className="h-9 rounded bg-cyan-500/10" />
+              <div className="h-9 rounded-lg bg-[#1C2635]" />
             </div>
           ))}
         </div>
@@ -125,76 +129,77 @@ export const RodadasPage = () => {
 
       {/* Error */}
       {isError && (
-        <div className="flex min-h-[300px] items-center justify-center">
-          <div className="text-center p-6 rounded-xl border border-red-500/30 bg-red-500/5">
-            <AlertTriangle className="mx-auto mb-3 h-10 w-10 text-red-400" />
-            <p className="text-red-400 font-medium">Erro ao buscar rodadas</p>
-            <p className="mt-1 text-xs text-red-300/60">{error?.message}</p>
-          </div>
+        <div className="rounded-2xl border border-red-500/30 bg-[#111722] p-8 text-center max-w-lg mx-auto shadow-xl">
+          <AlertTriangle className="mx-auto h-12 w-12 text-[#EF4444] mb-3" />
+          <h3 className="text-base font-sport font-black uppercase tracking-wider text-white">
+            Erro ao carregar rodadas
+          </h3>
+          <p className="text-xs text-[#9AA7B8] mt-1 mb-4">
+            {(error as any)?.message || 'Não foi possível buscar as rodadas desta liga.'}
+          </p>
+          <Button
+            onClick={() => refetch()}
+            variant="outline"
+            className="border-[#273244] bg-[#1C2635] text-[#F4F6FA] hover:text-[#A3FF12] font-sport uppercase tracking-wider text-xs"
+          >
+            <RefreshCw size={14} className="mr-1.5" /> Tentar novamente
+          </Button>
         </div>
       )}
 
       {/* Empty State */}
-      {rodadas && rodadas.length === 0 && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="flex min-h-[400px] items-center justify-center"
-        >
-          <div className="text-center p-8 rounded-2xl border border-cyan-500/20 bg-[#0a1628]/40 backdrop-blur-sm max-w-md">
-            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-teal-600 shadow-lg shadow-cyan-500/30">
-              <Calendar className="h-10 w-10 text-white" />
-            </div>
-            <h3 className="mb-2 text-xl font-bold text-white">Nenhuma rodada encontrada</h3>
-            <p className="mb-6 text-cyan-100/50 text-sm">
-              Crie uma nova rodada para começar a organizar os jogos!
-            </p>
-            <Button 
-              onClick={() => setIsCreateModalOpen(true)} 
-              className="bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500"
-            >
-              <Plus className="mr-2 h-5 w-5" />
-              Criar Primeira Rodada
-            </Button>
-          </div>
-        </motion.div>
+      {!isLoadingRodadas && !isError && rodadas?.length === 0 && (
+        <div className="rounded-2xl border border-[#273244] bg-[#111722] p-10 text-center shadow-lg">
+          <Calendar className="mx-auto h-12 w-12 text-[#9AA7B8]/40 mb-3" />
+          <h3 className="text-base font-sport font-black uppercase tracking-wider text-white">
+            Nenhuma rodada cadastrada
+          </h3>
+          <p className="text-xs text-[#9AA7B8] mt-1 mb-6 max-w-sm mx-auto">
+            Crie a primeira rodada desta liga para iniciar os sorteios de times e o registro das partidas.
+          </p>
+          <Button
+            onClick={() => setIsCreateModalOpen(true)}
+            className="bg-gradient-to-r from-[#A3FF12] to-[#8BE600] text-[#080B12] font-sport font-black uppercase tracking-wider shadow-lg shadow-[#A3FF12]/20"
+          >
+            <Plus className="mr-2 h-4 w-4" /> CRIAR PRIMEIRA RODADA
+          </Button>
+        </div>
       )}
 
-      {/* Grid de Rodadas */}
-      {rodadas && rodadas.length > 0 && (
+      {/* Rodadas Grid */}
+      {!isLoadingRodadas && !isError && rodadas && rodadas.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <AnimatePresence mode="popLayout">
-            {[...rodadas]
-              .sort((a, b) => getApiDateTimestamp(b.data) - getApiDateTimestamp(a.data))
-              .map((rodada, index) => (
-                <RodadaCard
-                  key={rodada.id}
-                  rodada={rodada}
-                  ligaId={ligaId}
-                  onEdit={setEditingRodada}
-                  onDelete={handleDelete}
-                  index={index}
-                />
-              ))}
+          <AnimatePresence>
+            {rodadas.map((rodada, index) => (
+              <RodadaCard
+                key={rodada.id}
+                rodada={rodada}
+                ligaId={ligaId}
+                index={index}
+                onEdit={(r) => setEditingRodada(r)}
+                onDelete={handleDelete}
+              />
+            ))}
           </AnimatePresence>
         </div>
       )}
 
       {/* Modais */}
-      {isCreateModalOpen && (
-        <RodadaCreateModal
-          ligaId={ligaId}
-          isOpen={isCreateModalOpen}
-          onClose={() => setIsCreateModalOpen(false)}
-        />
-      )}
+      <RodadaCreateModal
+        ligaId={ligaId}
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+      />
 
       {editingRodada && (
-        <RodadaEditModal 
-          rodada={editingRodada} 
-          onClose={() => setEditingRodada(null)} 
+        <RodadaEditModal
+          rodada={editingRodada}
+          isOpen={true}
+          onClose={() => setEditingRodada(null)}
         />
       )}
     </div>
   );
 };
+
+export default RodadasPage;

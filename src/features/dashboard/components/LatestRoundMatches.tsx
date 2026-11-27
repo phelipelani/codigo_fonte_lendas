@@ -26,6 +26,8 @@ interface Props {
   ultimaRodada?: {
     rodada_id: number | null;
     data: string | null;
+    campeonato_id?: number | null;
+    is_rachao?: boolean;
     campeonato_nome: string | null;
     partidas: MatchItem[];
   };
@@ -38,10 +40,10 @@ export const LatestRoundMatches: React.FC<Props> = ({ ultimaRodada }) => {
 
   if (partidas.length === 0) {
     return (
-      <div className="rounded-2xl border border-white/10 bg-[#0d1623]/80 p-6 text-center">
-        <Calendar size={28} className="mx-auto text-zinc-600 mb-2" />
-        <p className="text-sm text-zinc-400">Nenhuma partida finalizada na última rodada.</p>
-        <Link to="/partidas" className="inline-block mt-3 text-xs font-bold text-cyan-400 hover:underline">
+      <div className="rounded-2xl border border-brandBorder bg-[#111722]/90 backdrop-blur-md p-6 text-center shadow-xl">
+        <Calendar size={28} className="mx-auto text-brandMuted mb-2" />
+        <p className="text-xs sm:text-sm text-brandMuted font-sans">Nenhuma partida finalizada na última rodada.</p>
+        <Link to="/partidas" className="inline-block mt-3 text-xs font-sport uppercase font-bold tracking-wider text-brandPink hover:underline">
           Ver todas as partidas →
         </Link>
       </div>
@@ -50,23 +52,23 @@ export const LatestRoundMatches: React.FC<Props> = ({ ultimaRodada }) => {
 
   return (
     <>
-      <div className="rounded-2xl border border-white/10 bg-[#0d1623]/80 p-4 sm:p-6 shadow-xl flex flex-col h-full">
+      <div className="rounded-2xl border border-brandBorder bg-[#111722]/90 backdrop-blur-md p-4 sm:p-6 shadow-xl flex flex-col h-full">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <Calendar size={18} className="text-cyan-400" />
-            <h3 className="text-sm sm:text-base font-black text-white uppercase tracking-wider">
+            <Calendar size={18} className="text-[#FF087F]" />
+            <h3 className="font-sport text-base sm:text-lg font-bold text-textPrimary uppercase tracking-wider">
               Última Rodada
             </h3>
             {ultimaRodada?.data && (
-              <span className="text-[10px] text-zinc-500 font-bold bg-zinc-800 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-sport uppercase font-bold text-brandMuted bg-surfaceElevated border border-brandBorder px-2 py-0.5 rounded-full">
                 {formatDate(ultimaRodada.data)}
               </span>
             )}
           </div>
           <Link
             to="/partidas"
-            className="text-xs font-bold text-zinc-400 hover:text-cyan-400 flex items-center gap-1 transition-colors"
+            className="text-xs font-sport uppercase tracking-wider font-bold text-brandMuted hover:text-brandPink flex items-center gap-1 transition-colors"
           >
             Ver todos <ArrowRight size={12} />
           </Link>
@@ -84,15 +86,15 @@ export const LatestRoundMatches: React.FC<Props> = ({ ultimaRodada }) => {
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: idx * 0.03 }}
-                whileHover={{ scale: 1.01, backgroundColor: 'rgba(255, 255, 255, 0.04)' }}
+                whileHover={{ scale: 1.01 }}
                 onClick={() => setSelectedMatchId(match.id)}
-                className="flex items-center justify-between p-2.5 sm:p-3 rounded-xl border border-white/5 bg-black/20 hover:border-cyan-500/30 transition-all cursor-pointer"
+                className="flex items-center justify-between p-2.5 sm:p-3 rounded-xl border border-brandBorder/60 bg-[#080B12]/60 hover:bg-[#1C2635] hover:border-brandPink/30 transition-all cursor-pointer"
               >
                 {/* Time A */}
                 <div className="flex items-center gap-2 flex-1 min-w-0 justify-end">
                   <span
-                    className={`text-xs sm:text-sm font-bold truncate ${
-                      winA ? 'text-white font-black' : 'text-zinc-400'
+                    className={`font-sport uppercase tracking-wide text-xs sm:text-sm truncate ${
+                      winA ? 'text-[#A3FF12] font-black' : 'text-brandMuted font-bold'
                     }`}
                   >
                     {match.timeA.nome}
@@ -104,17 +106,17 @@ export const LatestRoundMatches: React.FC<Props> = ({ ultimaRodada }) => {
                       className="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-contain shrink-0 bg-black/40 p-0.5"
                     />
                   ) : (
-                    <div className="w-6 h-6 rounded-full bg-zinc-800 flex items-center justify-center text-[9px] font-bold text-white shrink-0">
+                    <div className="w-6 h-6 rounded-full bg-[#1C2635] flex items-center justify-center text-[9px] font-sport font-bold text-textPrimary shrink-0">
                       {match.timeA.nome.slice(0, 2).toUpperCase()}
                     </div>
                   )}
                 </div>
 
                 {/* Placar Central */}
-                <div className="px-3 sm:px-4 py-1 mx-2 rounded-lg bg-zinc-900 border border-white/10 shrink-0 font-mono font-black text-sm sm:text-base flex items-center gap-2">
-                  <span className={winA ? 'text-emerald-400' : 'text-white'}>{match.placarA}</span>
-                  <span className="text-zinc-600 text-xs">x</span>
-                  <span className={winB ? 'text-emerald-400' : 'text-white'}>{match.placarB}</span>
+                <div className="px-3 sm:px-4 py-1 mx-2 rounded-lg bg-[#080B12] border border-brandBorder shrink-0 font-sport font-black text-sm sm:text-base flex items-center gap-2">
+                  <span className={winA ? 'text-[#A3FF12]' : 'text-textPrimary'}>{match.placarA}</span>
+                  <span className="text-brandMuted text-xs font-sans">x</span>
+                  <span className={winB ? 'text-[#A3FF12]' : 'text-textPrimary'}>{match.placarB}</span>
                 </div>
 
                 {/* Time B */}
@@ -126,13 +128,13 @@ export const LatestRoundMatches: React.FC<Props> = ({ ultimaRodada }) => {
                       className="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-contain shrink-0 bg-black/40 p-0.5"
                     />
                   ) : (
-                    <div className="w-6 h-6 rounded-full bg-zinc-800 flex items-center justify-center text-[9px] font-bold text-white shrink-0">
+                    <div className="w-6 h-6 rounded-full bg-[#1C2635] flex items-center justify-center text-[9px] font-sport font-bold text-textPrimary shrink-0">
                       {match.timeB.nome.slice(0, 2).toUpperCase()}
                     </div>
                   )}
                   <span
-                    className={`text-xs sm:text-sm font-bold truncate ${
-                      winB ? 'text-white font-black' : 'text-zinc-400'
+                    className={`font-sport uppercase tracking-wide text-xs sm:text-sm truncate ${
+                      winB ? 'text-[#A3FF12] font-black' : 'text-brandMuted font-bold'
                     }`}
                   >
                     {match.timeB.nome}
@@ -157,6 +159,7 @@ export const LatestRoundMatches: React.FC<Props> = ({ ultimaRodada }) => {
       {/* Modal de Detalhes da Partida ao Clicar */}
       {selectedMatchId && (
         <MatchDetailModal
+          partida={partidas.find((p) => p.id === selectedMatchId) || { id: selectedMatchId }}
           matchId={selectedMatchId}
           onClose={() => setSelectedMatchId(null)}
         />

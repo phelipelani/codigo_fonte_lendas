@@ -1,0 +1,2 @@
+DESCRIBE campeonato_estatisticas_partida;
+DESCRIBE campeonato_eventos_partida;

@@ -6,23 +6,34 @@ import api from '@/api';
 import { getApiErrorMessage } from '@/utils/errorHandling';
 import { Jogador } from '@/@types';
 
-// O que a API espera: { nomes: ["Jogador A", "Jogador B"] }
-type SyncPayload = {
-  nomes: string[];
+export type SyncPayload = {
+  nomes?: string[];
+  jogador_ids?: number[];
+  jogadores?: Array<{
+    id: number;
+    is_craque?: boolean;
+    is_pe_de_rato?: boolean;
+    overall?: number;
+  }>;
 };
 
-// O que a API retorna: { jogadores: Jogador[], novos: number, existentes: number }
-type SyncResponse = {
+export type SyncResponse = {
   jogadores: Jogador[];
+  vinculados?: number;
   novos: number;
   existentes: number;
+  nao_encontrados?: string[];
+  ambiguos?: Array<{
+    entrada: string;
+    candidatos: Jogador[];
+  }>;
 };
 
 const syncJogadores = async ({
   rodadaId,
-  nomes,
+  ...payload
 }: SyncPayload & { rodadaId: number }): Promise<SyncResponse> => {
-  const { data } = await api.post(`/rodadas/${rodadaId}/sync-jogadores`, { nomes });
+  const { data } = await api.post(`/rodadas/${rodadaId}/sync-jogadores`, payload);
   return data;
 };
 
@@ -38,19 +49,19 @@ export const useSyncJogadores = (rodadaId: number) => {
     onSuccess: (data) => {
       // Atualiza o cache de 'rodadaJogadores' com os novos dados
       queryClient.setQueryData(['rodadaJogadores', rodadaId], data.jogadores);
-      
-      // Invalida a lista de jogadores (caso novos tenham sido criados)
+
+      // Invalida a lista de jogadores e rodadas
+      queryClient.invalidateQueries({ queryKey: ['rodadaJogadores', rodadaId] });
       queryClient.invalidateQueries({ queryKey: ['jogadores'] });
-      
+
       toast.success(
         `${data.jogadores.length} jogadores sincronizados!`,
-        { description: `${data.novos} novos | ${data.existentes} existentes.` }
+        { description: `${data.jogadores.length} confirmados vinculados com identidade única.` }
       );
     },
     onError: (error) => {
-      toast.error(
-        getApiErrorMessage(error, 'Erro ao sincronizar jogadores.')
-      );
+      const msg = getApiErrorMessage(error, 'Erro ao sincronizar participantes');
+      toast.error(msg);
     },
   });
 };

@@ -22,6 +22,14 @@ if (!$lista) {
 
 $jogadores = getJogadores($lista['id']);
 
+// Mapeia jogadores oficiais cadastrados para vincular dados permanentes
+$oficiais = Database::getInstance()->fetchAll('SELECT id, nome, nivel, foto_url, posicao, joga_recuado FROM jogadores');
+$mapOficiais = [];
+foreach ($oficiais as $of) {
+    $norm = mb_strtolower(trim($of['nome']), 'UTF-8');
+    $mapOficiais[$norm] = $of;
+}
+
 // Separa por status e tipo para o dashboard
 $confirmados  = [];
 $pendentes    = [];
@@ -29,6 +37,17 @@ $ausentes     = [];
 $semResposta  = [];
 
 foreach ($jogadores as $j) {
+    $normJ = mb_strtolower(trim($j['nome']), 'UTF-8');
+    $matched = $mapOficiais[$normJ] ?? null;
+    if (!$matched) {
+        foreach ($oficiais as $of) {
+            $normOf = mb_strtolower(trim($of['nome']), 'UTF-8');
+            if (strpos($normOf, $normJ) !== false || strpos($normJ, $normOf) !== false) {
+                $matched = $of;
+                break;
+            }
+        }
+    }
     $item = [
         'id'               => $j['id'],
         'nome'             => $j['nome'],
@@ -37,6 +56,11 @@ foreach ($jogadores as $j) {
         'status'           => $j['status'],
         'horario_resposta' => $j['horario_resposta'],
         'ordem'            => $j['ordem'],
+        'jogador_id'       => $matched['id'] ?? null,
+        'nome_oficial'     => $matched['nome'] ?? $j['nome'],
+        'nivel'            => $matched['nivel'] ?? null,
+        'foto_url'         => $matched['foto_url'] ?? null,
+        'joga_recuado'     => $matched['joga_recuado'] ?? 0,
     ];
 
     switch ($j['status']) {

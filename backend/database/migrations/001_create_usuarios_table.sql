@@ -1,0 +1,14 @@
+-- Migration 001: Criação da tabela de usuários
+CREATE TABLE IF NOT EXISTS usuarios (
+    id VARCHAR(36) NOT NULL,
+    nome VARCHAR(120) NOT NULL,
+    email VARCHAR(191) NOT NULL,
+    telefone VARCHAR(20) DEFAULT NULL,
+    status ENUM('ATIVO', 'PENDENTE', 'SUSPENSO') NOT NULL DEFAULT 'ATIVO',
+    papel_global ENUM('SUPERADMIN', 'SUPPORT', 'USER') NOT NULL DEFAULT 'USER',
+    criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deletado_em DATETIME DEFAULT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_usuarios_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

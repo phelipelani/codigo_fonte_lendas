@@ -16,6 +16,7 @@ interface AnimatedTabsProps {
   onTabChange: (tabId: string) => void;
   children: React.ReactNode; // Conteúdo da tab ativa
   variant?: 'pills' | 'underline';
+  accentColor?: 'cyan' | 'pink';
   className?: string;
 }
 
@@ -41,6 +42,7 @@ const AnimatedTabs = React.memo(function AnimatedTabs({
   onTabChange,
   children,
   variant = 'pills',
+  accentColor = 'cyan',
   className,
 }: AnimatedTabsProps) {
   const [direction, setDirection] = useState(0);
@@ -72,7 +74,7 @@ const AnimatedTabs = React.memo(function AnimatedTabs({
       const elRect = activeEl.getBoundingClientRect();
       const scrollLeft =
         activeEl.offsetLeft - containerRect.width / 2 + elRect.width / 2;
-      container.scrollTo({ left: scrollLeft, behavior: 'smooth' });
+      if (typeof container.scrollTo === 'function') container.scrollTo({ left: scrollLeft, behavior: 'smooth' });
     }
   }, [activeTab]);
 
@@ -99,9 +101,13 @@ const AnimatedTabs = React.memo(function AnimatedTabs({
                 'relative flex items-center gap-2 px-4 py-2.5 text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all duration-200',
                 isPills && 'rounded-full border',
                 isPills && isActive
-                  ? 'bg-gradient-to-r from-cyan-600 to-teal-600 text-white border-cyan-500/50 shadow-lg shadow-cyan-500/20 scale-[1.02]'
+                  ? (accentColor === 'pink'
+                      ? 'bg-[#FF087F] text-white border-[#FF087F] shadow-[0_0_18px_rgba(255,8,127,0.4)] scale-[1.02]'
+                      : 'bg-gradient-to-r from-cyan-600 to-teal-600 text-white border-cyan-500/50 shadow-lg shadow-cyan-500/20 scale-[1.02]')
                   : isPills
-                    ? 'text-white/40 border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05] hover:text-white/60 active:scale-95'
+                    ? (accentColor === 'pink'
+                        ? 'text-[#9AA7B8] border-[#273244] bg-[#111722]/90 hover:bg-[#1C2635] hover:text-white active:scale-95'
+                        : 'text-white/40 border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05] hover:text-white/60 active:scale-95')
                     : '',
                 !isPills && isActive && 'text-cyan-400',
                 !isPills && !isActive && 'text-white/40 hover:text-white/60',

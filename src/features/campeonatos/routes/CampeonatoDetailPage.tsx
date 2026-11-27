@@ -28,6 +28,7 @@ import { StatsTab } from '../components/StatsTab';
 import { RivalidadesTab } from '../components/RivalidadesTab';
 import { CampeonatoFinalizarModal } from '../components/CampeonatoFinalizarModal';
 import { FaseGruposPartidas } from '../components/FaseGruposPartidas';
+import { BracketView } from '../components/BracketView';
 import { useJogadores } from '@/features/jogadores/api/useJogadores';
 import AnimatedTabs, { type TabItem } from '@/components/shared/AnimatedTabs';
 
@@ -490,10 +491,8 @@ const CopaInterface = memo(({ campeonatoId, campeonato, isFinalizado }: { campeo
       )}
       {activeTab === 'tabela' && <TabelaClassificacao campeonatoId={campeonatoId} showFilter={false} />}
       {activeTab === 'bracket' && (
-        <div className="rounded-xl border border-purple-500/30 bg-surface/50 p-6 text-center">
-          <Crown className="w-16 h-16 mx-auto text-purple-400 mb-4" />
-          <h3 className="text-xl font-bold text-textPrimary mb-2">Chaveamento Mata-Mata</h3>
-          {bracket ? <pre className="text-xs bg-surfaceElevated p-4 rounded-lg overflow-auto max-h-64 text-left">{JSON.stringify(bracket, null, 2)}</pre> : <p className="text-textMuted">Finalize a fase de grupos primeiro.</p>}
+        <div className="rounded-2xl border border-[#273244] bg-[#111722]/80 p-4 sm:p-6 shadow-xl">
+          <BracketView campeonatoId={campeonatoId} />
         </div>
       )}
       {activeTab === 'stats' && <StatsTab campeonatoId={campeonatoId} />}
@@ -545,7 +544,7 @@ export function CampeonatoDetailPage() {
               <span className="truncate">{campeonato.nome}</span>
             </h1>
             <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-2 text-xs sm:text-sm text-textMuted">
-              <span className={cn("px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold uppercase border", tipoCopa ? "bg-purple-500/20 text-purple-400 border-purple-500/30" : "bg-cyan-500/20 text-cyan-400 border-cyan-500/30")}>{tipoCopa ? 'Copa' : 'Liga'}</span>
+              <span className={cn("px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold uppercase border", tipoCopa ? "bg-[#FF087F]/20 text-[#FF087F] border-[#FF087F]/30" : "bg-[#A3FF12]/20 text-[#A3FF12] border-[#A3FF12]/30")}>{tipoCopa ? 'Copa' : 'Liga'}</span>
               <span className="hidden sm:inline">Início: {formatDate(campeonato.data)}</span>
               <span className={cn("px-2 py-0.5 rounded-full border text-[10px] sm:text-xs font-semibold", isInscricao ? "border-yellow-500 text-yellow-500" : isEmAndamento ? "border-green-500 text-green-500" : "border-accentSecondary text-accentSecondary")}>{isInscricao ? 'Inscrições' : isEmAndamento ? 'Em Andamento' : 'Finalizado'}</span>
             </div>

@@ -2,212 +2,426 @@
 import * as React from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Play, Users, Trophy, Star, Loader2, Shuffle } from 'lucide-react';
+import {
+  Play,
+  Users,
+  Trophy,
+  Shuffle,
+  Crown,
+  Rat,
+  Scale,
+  SlidersHorizontal,
+  Loader2,
+  CheckCircle2,
+  Shield,
+  HelpCircle,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { useGetTimes } from '../api/useGetTimes';
-import { getTeamConfig } from '../config/teamColors';
+import { useGetTimes, JogadorComTime } from '../api/useGetTimes';
+import { useRachao } from '../api/useRachoes';
+import { getOfficialOverall } from '../utils/overallResolver';
+import { getTeamConfig, getLogoByColor } from '../config/teamColors';
 import { cn } from '@/lib/utils';
-
-import AmareloLogo from '@/assets/Amarelo.webp';
-import PretoLogo from '@/assets/Preto.webp';
-import AzulLogo from '@/assets/Azul.webp';
-import RosaLogo from '@/assets/Rosa.webp';
-
-const TEAM_LOGOS = [AmareloLogo, PretoLogo, AzulLogo, RosaLogo];
 
 interface Props {
   rodadaId: number;
   ligaId: number;
   onResortear?: () => void;
+  onAjustarManual?: () => void;
   isRessorteando?: boolean;
 }
 
-export const ResultadoTimesStep: React.FC<Props> = ({ rodadaId, ligaId, onResortear, isRessorteando }) => {
+export const ResultadoTimesStep: React.FC<Props> = ({
+  rodadaId,
+  ligaId,
+  onResortear,
+  onAjustarManual,
+  isRessorteando,
+}) => {
   const navigate = useNavigate();
-  const { data: jogadoresComTime, isLoading } = useGetTimes(rodadaId);
+  const { data: rachao } = useRachao(rodadaId);
+  const { data: jogadoresComTime = [], isLoading } = useGetTimes(rodadaId);
 
+  // Agrupamento por número do time
   const timesPorNumero = React.useMemo(() => {
-    if (!jogadoresComTime) return {};
-
     return jogadoresComTime.reduce((acc, jogador) => {
-      const numeroTime = jogador.numero_time;
-      if (!acc[numeroTime]) {
-        acc[numeroTime] = {
-          numero: numeroTime,
-          nome: jogador.nome_time,
+      const num = jogador.numero_time;
+      if (!acc[num]) {
+        acc[num] = {
+          numero: num,
+          nome: jogador.nome_time || `Time ${num}`,
           jogadores: [],
         };
       }
-      acc[numeroTime].jogadores.push(jogador);
+      acc[num].jogadores.push(jogador);
       return acc;
-    }, {} as Record<number, { numero: number; nome: string; jogadores: typeof jogadoresComTime }>);
+    }, {} as Record<number, { numero: number; nome: string; jogadores: JogadorComTime[] }>);
   }, [jogadoresComTime]);
 
-  const times = Object.values(timesPorNumero).sort((a, b) => a.numero - b.numero);
+  const times = React.useMemo(() => {
+    return Object.values(timesPorNumero).sort((a, b) => a.numero - b.numero);
+  }, [timesPorNumero]);
+
+  // Cálculos de equilíbrio para transparência total
+  const metricasPorTime = React.useMemo(() => {
+    return times.map((t) => {
+      let soma = 0;
+      let craques = 0;
+      let pes = 0;
+      let semAvaliacao = 0;
+
+      const jogadoresLinha = t.jogadores.filter((j) => j.posicao !== 'goleiro');
+
+      jogadoresLinha.forEach((j) => {
+        const ovr = getOfficialOverall(j);
+        if (ovr.hasOverall && ovr.nivel !== null) {
+          soma += ovr.nivel;
+        } else {
+          semAvaliacao++;
+          soma += 5.0; // Padrão neutro de ponderação
+        }
+        if (j.is_craque) craques++;
+        if (j.is_pe_de_rato) pes++;
+      });
+
+      const media = jogadoresLinha.length > 0 ? Number((soma / jogadoresLinha.length).toFixed(1)) : 0;
+      return {
+        numero: t.numero,
+        nome: t.nome,
+        qtdJogadores: t.jogadores.length,
+        qtdLinha: jogadoresLinha.length,
+        soma: Number(soma.toFixed(1)),
+        media,
+        craques,
+        pes,
+        semAvaliacao,
+      };
+    });
+  }, [times]);
+
+  // Dispersão entre times
+  const medias = metricasPorTime.map((m) => m.media);
+  const maiorMedia = medias.length > 0 ? Math.max(...medias) : 0;
+  const menorMedia = medias.length > 0 ? Math.min(...medias) : 0;
+  const diferencaMedia = Number((maiorMedia - menorMedia).toFixed(1));
+
+  let statusDispersao: 'excelente' | 'equilibrado' | 'atencao' = 'excelente';
+  if (diferencaMedia > 1.2) statusDispersao = 'atencao';
+  else if (diferencaMedia > 0.6) statusDispersao = 'equilibrado';
 
   const handleIniciarPartidas = () => {
-    navigate(`/ligas/${ligaId}/rodadas/${rodadaId}/partidas`);
+    if (ligaId) {
+      navigate(`/ligas/${ligaId}/rodadas/${rodadaId}/partidas`);
+    } else {
+      navigate(`/rachoes/${rodadaId}/partidas`);
+    }
   };
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center p-12">
-        <div className="text-center">
-          <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-cyan-400" />
-          <p className="text-cyan-100/50 text-sm">Carregando times...</p>
-        </div>
+      <div className="flex flex-col items-center justify-center p-16 gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-[#FF087F]" />
+        <span className="text-xs font-sport uppercase tracking-wider text-[#9AA7B8]">
+          Carregando escalação dos times...
+        </span>
       </div>
     );
   }
 
-  if (!times || times.length === 0) {
+  if (times.length === 0) {
     return (
-      <div className="flex items-center justify-center p-12">
-        <div className="text-center">
-          <Users className="mx-auto mb-4 h-12 w-12 text-cyan-400/30" />
-          <p className="text-cyan-100/50">Nenhum time formado ainda</p>
-        </div>
+      <div className="rounded-2xl border border-dashed border-[#273244] bg-[#111722]/60 p-12 text-center">
+        <Users className="mx-auto mb-3 h-10 w-10 text-[#9AA7B8]/40" />
+        <h3 className="text-base font-sport font-black uppercase text-[#F4F6FA]">Nenhum time formado ainda</h3>
+        <p className="text-xs text-[#9AA7B8] mt-1">Volte à etapa anterior para sortear ou montar os times.</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="text-center"
-      >
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 mb-4">
-          <Trophy className="h-5 w-5 text-emerald-400" />
-          <span className="text-emerald-300 font-bold">{times.length} times formados</span>
+    <div className="space-y-6 max-w-6xl mx-auto">
+      {/* Header com Design System */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-[#273244]">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="h-2 w-2 rounded-full bg-[#A3FF12] animate-pulse" />
+            <span className="text-[10px] font-sport font-black uppercase tracking-widest text-[#A3FF12]">
+              Etapa 4 • Times Oficiais
+            </span>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-sport font-black uppercase tracking-wider text-[#F4F6FA]">
+            Escalação e Transparência do Sorteio
+          </h2>
+          <p className="text-xs sm:text-sm text-[#9AA7B8] mt-0.5">
+            Times distribuídos com base no Overall oficial e marcações específicas do evento.
+          </p>
         </div>
-        <h2 className="text-2xl font-black">
-          <span className="bg-gradient-to-r from-cyan-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">
-            Times Prontos!
-          </span>
-        </h2>
-      </motion.div>
 
-      {/* Grid de Times */}
+        {/* Status de Dispersão */}
+        <div className="flex items-center gap-3 bg-[#1C2635] border border-[#273244] px-4 py-2.5 rounded-2xl">
+          <Scale className="h-5 w-5 text-[#A3FF12]" />
+          <div>
+            <div className="text-[10px] uppercase font-sport font-bold tracking-wider text-[#9AA7B8]">
+              Dispersão Max-Min
+            </div>
+            <div className="text-sm font-sport font-black text-[#F4F6FA] flex items-center gap-1.5">
+              <span>{diferencaMedia} pts</span>
+              <span className={cn(
+                'text-[9px] px-1.5 py-0.2 rounded font-bold uppercase border',
+                statusDispersao === 'excelente' && 'bg-[#22C55E]/15 text-[#22C55E] border-[#22C55E]/30',
+                statusDispersao === 'equilibrado' && 'bg-[#38BDF8]/15 text-[#38BDF8] border-[#38BDF8]/30',
+                statusDispersao === 'atencao' && 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+              )}>
+                {statusDispersao === 'excelente' ? 'Excelente' : statusDispersao === 'equilibrado' ? 'Equilibrado' : 'Atenção'}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Resumo Comparativo de Transparência do Balanceamento */}
+      <div className="rounded-2xl border border-[#273244] bg-[#111722] p-4 shadow-lg overflow-x-auto">
+        <div className="flex items-center gap-2 mb-3 pb-2 border-b border-[#273244]">
+          <Scale size={16} className="text-[#FF087F]" />
+          <h3 className="text-xs font-sport font-black uppercase tracking-wider text-[#F4F6FA]">
+            Painel Comparativo de Equilíbrio entre Equipes
+          </h3>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {metricasPorTime.map((m, idx) => (
+            <div key={idx} className="rounded-xl border border-[#273244] bg-[#1C2635] p-3 space-y-2">
+              <div className="flex items-center justify-between pb-1.5 border-b border-[#273244]">
+                <span className="font-sport font-black text-xs uppercase text-[#F4F6FA]">{m.nome}</span>
+                <span className="text-[10px] font-sport font-bold px-1.5 py-0.2 rounded bg-[#111722] text-[#9AA7B8]">
+                  {m.qtdJogadores} atletas
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-center">
+                <div className="bg-[#111722] p-1.5 rounded-lg">
+                  <span className="text-[9px] font-sport uppercase text-[#9AA7B8] block">Média</span>
+                  <span className="text-sm font-sport font-black text-[#A3FF12]">{m.media}</span>
+                </div>
+                <div className="bg-[#111722] p-1.5 rounded-lg">
+                  <span className="text-[9px] font-sport uppercase text-[#9AA7B8] block">Soma</span>
+                  <span className="text-sm font-sport font-black text-[#F4F6FA]">{m.soma}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] font-sport font-bold px-1">
+                <span className="text-amber-400 flex items-center gap-1">
+                  <Crown size={12} /> {m.craques} craque(s)
+                </span>
+                <span className="text-red-400 flex items-center gap-1">
+                  <Rat size={12} /> {m.pes} pé(s)
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Grade de Times com Escalação Detalhada */}
       <div className="grid gap-4 md:grid-cols-2">
         {times.map((time, index) => {
-          const config = getTeamConfig(time.numero - 1);
-          const mediaTime =
-            time.jogadores.length > 0
-              ? (time.jogadores.reduce((sum, j) => sum + (j.nivel || 1), 0) / time.jogadores.length).toFixed(1)
-              : '0.0';
+          const savedTeam = rachao?.config_times?.find((c) => c.numero === time.numero);
+          const config = savedTeam?.cor
+            ? getTeamConfig(savedTeam.cor)
+            : getTeamConfig(time.nome || (time.numero - 1));
+          const metrica = metricasPorTime.find((m) => m.numero === time.numero);
 
           return (
             <motion.div
               key={time.numero}
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: index * 0.1 }}
-              className="rounded-xl border border-cyan-500/20 bg-[#0a1628]/50 backdrop-blur-md overflow-hidden"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.08 }}
+              className={cn(
+                "rounded-2xl border bg-[#111722] overflow-hidden shadow-xl flex flex-col justify-between",
+                config.border
+              )}
             >
               {/* Header do Time */}
-              <div className="p-4 border-b border-cyan-500/10 bg-gradient-to-r from-cyan-500/5 to-transparent">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-14 h-14 rounded-xl border-2 border-cyan-500/30 bg-[#0d1f35] overflow-hidden flex items-center justify-center">
-                      {TEAM_LOGOS[time.numero - 1] ? (
-                        <img 
-                          src={TEAM_LOGOS[time.numero - 1]} 
-                          alt={config.nome}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span className="text-2xl font-black text-cyan-400">
-                          {time.numero}
-                        </span>
-                      )}
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-bold text-white">
-                        Time {time.numero}
-                      </h3>
-                      <span className="text-xs text-cyan-100/50">
-                        {time.jogadores.length} jogadores
-                      </span>
-                    </div>
+              <div className="p-4 border-b border-[#273244] bg-[#1C2635]/60 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-xl border border-[#273244] bg-[#111722] p-1 flex items-center justify-center shrink-0 shadow-md">
+                    <img
+                      src={config.logo}
+                      alt={time.nome}
+                      className="h-full w-full object-contain"
+                    />
                   </div>
-                  <div className="text-right">
-                    <div className="text-[10px] text-cyan-100/50 uppercase">Média</div>
-                    <div className="flex items-center gap-1">
-                      <Star size={14} className="text-amber-400" />
-                      <span className="text-2xl font-black text-amber-400">{mediaTime}</span>
+                  <div>
+                    <h3 className="text-base font-sport font-black uppercase text-[#F4F6FA]">{time.nome}</h3>
+                    <div className="flex items-center gap-2 text-[10px] text-[#9AA7B8] font-sport uppercase">
+                      <span>{time.jogadores.length} atletas</span>
+                      {metrica && (
+                        <>
+                          <span>•</span>
+                          <span className="text-amber-400 font-bold">👑 {metrica.craques}</span>
+                          <span className="text-red-400 font-bold">🐀 {metrica.pes}</span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
+
+                <div className="text-right">
+                  <span className="text-[9px] font-sport font-bold uppercase text-[#9AA7B8] block">Média da Linha</span>
+                  <span className="text-2xl font-sport font-black text-[#A3FF12] block leading-tight">
+                    {metrica ? metrica.media : '0.0'}
+                  </span>
+                </div>
               </div>
 
-              {/* Lista de Jogadores */}
+              {/* Lista dos Atletas do Time */}
               <div className="p-3 space-y-2">
-                {time.jogadores.map((jogador, jIndex) => (
-                  <motion.div
-                    key={jogador.id}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.1 + jIndex * 0.03 }}
-                    className="flex items-center justify-between p-2 rounded-lg bg-[#0d1f35]/50 border border-cyan-500/10"
-                  >
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-cyan-500/10 flex items-center justify-center">
-                        <span className="text-xs font-bold text-cyan-400">{jIndex + 1}</span>
+                {[...time.jogadores]
+                  .sort((a, b) => (a.posicao === 'goleiro' ? -1 : b.posicao === 'goleiro' ? 1 : 0))
+                  .map((jogador, jIndex) => {
+                  const ovr = getOfficialOverall(jogador);
+                  const isGol = jogador.posicao === 'goleiro';
+
+                  return (
+                    <div
+                      key={jogador.id}
+                      className={cn(
+                        "flex items-center justify-between p-2.5 rounded-xl border transition-colors",
+                        isGol
+                          ? "bg-[#38BDF8]/10 border-[#38BDF8]/30 hover:border-[#38BDF8]/60"
+                          : "bg-[#1C2635] border-[#273244] hover:border-[#FF087F]/30"
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-[10px] font-sport font-black text-[#9AA7B8] w-4 text-center">
+                          {isGol ? '🧤' : jIndex + 1}
+                        </span>
+                        <div className={cn(
+                          "w-8 h-8 rounded-full border flex items-center justify-center font-sport font-black text-xs shrink-0",
+                          isGol
+                            ? "bg-[#111722] border-[#38BDF8]/40 text-[#38BDF8]"
+                            : "bg-[#111722] border-[#273244] text-[#F4F6FA]"
+                        )}>
+                          {jogador.foto_url ? (
+                            <img src={jogador.foto_url} alt={jogador.nome} className="w-full h-full rounded-full object-cover" />
+                          ) : (
+                            jogador.nome.substring(0, 2).toUpperCase()
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-sport font-bold uppercase text-[#F4F6FA] truncate">
+                              {jogador.nome}
+                            </span>
+                            {jogador.is_craque && (
+                              <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-sport font-black bg-amber-500 text-black shrink-0">
+                                <Crown size={9} className="mr-0.5 fill-black" /> CRAQUE
+                              </span>
+                            )}
+                            {jogador.is_pe_de_rato && (
+                              <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-sport font-black bg-red-500 text-white shrink-0">
+                                <Rat size={9} className="mr-0.5 fill-white" /> PÉ DE RATO
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 text-[10px] text-[#9AA7B8]">
+                            <span className={cn(
+                              "uppercase font-bold",
+                              isGol ? "text-[#38BDF8]" : "text-[#A3FF12]"
+                            )}>
+                              {isGol ? 'Goleiro Oficial' : 'Linha'}
+                            </span>
+                            {jogador.joga_recuado && <span className="text-[#38BDF8]">• Recuado</span>}
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <div className="font-medium text-white text-sm">{jogador.nome}</div>
-                        {jogador.posicao === 'goleiro' && (
-                          <span className="text-[10px] text-emerald-400">⚽ Goleiro</span>
+
+                      {/* Overall Oficial */}
+                      <div className="text-right shrink-0">
+                        {ovr.hasOverall ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#A3FF12]/10 border border-[#A3FF12]/30 text-[10px] font-sport font-black text-[#A3FF12]">
+                            OVR {ovr.ovr} (Nv.{ovr.nivel})
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-[9px] font-sport font-bold text-amber-400">
+                            Sem avaliação
+                          </span>
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/10">
-                      <Star size={10} className="text-cyan-400" />
-                      <span className="text-xs font-bold text-cyan-400">{jogador.nivel}</span>
-                    </div>
-                  </motion.div>
-                ))}
+                  );
+                })}
               </div>
             </motion.div>
           );
         })}
       </div>
 
-      {/* Botões */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4 }}
-        className="flex flex-col sm:flex-row justify-center gap-3 pt-4"
-      >
-        {onResortear && (
-          <Button
-            onClick={onResortear}
-            disabled={isRessorteando}
-            size="lg"
-            variant="outline"
-            className="h-14 border-purple-500/30 text-purple-300 hover:bg-purple-500/10"
-          >
-            {isRessorteando ? (
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-            ) : (
-              <Shuffle className="mr-2 h-5 w-5" />
+      {/* Botões de Ação */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-[#273244]">
+        {rachao?.status === 'finalizada' || rachao?.status === 'em_andamento' ? (
+          <div className="flex items-center gap-2 text-xs font-sport text-[#9AA7B8]">
+            <CheckCircle2 className="text-[#A3FF12] h-4 w-4" />
+            <span>Composição aprovada • Registro histórico somente para consulta</span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            {onResortear && (
+              <Button
+                onClick={onResortear}
+                disabled={isRessorteando}
+                variant="outline"
+                size="lg"
+                className="bg-[#1C2635] border-[#273244] text-[#F4F6FA] hover:text-[#A3FF12] font-sport uppercase tracking-wider text-xs h-12"
+              >
+                {isRessorteando ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Sorteando...
+                  </>
+                ) : (
+                  <>
+                    <Shuffle className="mr-2 h-4 w-4" /> Refazer Sorteio
+                  </>
+                )}
+              </Button>
             )}
-            Sortear Novamente
-          </Button>
+
+            {onAjustarManual && (
+              <Button
+                onClick={onAjustarManual}
+                variant="outline"
+                size="lg"
+                className="bg-[#1C2635] border-[#273244] text-[#9AA7B8] hover:text-[#F4F6FA] font-sport uppercase tracking-wider text-xs h-12"
+              >
+                <SlidersHorizontal className="mr-2 h-4 w-4" /> Ajustar Manualmente
+              </Button>
+            )}
+          </div>
         )}
+
         <Button
-          onClick={handleIniciarPartidas}
+          onClick={() => {
+            if (rachao?.status === 'finalizada') {
+              navigate(`/rachoes/${rodadaId}/relatorio`);
+            } else {
+              handleIniciarPartidas();
+            }
+          }}
           size="lg"
-          className="min-w-[280px] h-14 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-lg shadow-lg shadow-emerald-500/25"
+          className="bg-gradient-to-r from-[#A3FF12] to-[#8BE600] text-[#080B12] hover:opacity-90 font-sport font-black uppercase tracking-wider text-sm px-8 h-12 shadow-lg shadow-[#A3FF12]/20"
         >
-          <Play className="mr-2 h-6 w-6" />
-          Iniciar Partidas
+          {rachao?.status === 'finalizada' ? (
+            <>
+              <CheckCircle2 className="mr-2 h-5 w-5" /> Ver Relatório Final do Rachão
+            </>
+          ) : (
+            <>
+              <Play className="mr-2 h-5 w-5" /> Iniciar Partidas do Rachão
+            </>
+          )}
         </Button>
-      </motion.div>
+      </div>
     </div>
   );
 };

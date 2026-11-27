@@ -85,7 +85,7 @@ if (!$texto) {
 
 // 🟢 Salva a mensagem na Caixa de Entrada Geral 🟢
 // Tenta encontrar o jogador na base geral
-$jogGeral = db()->fetchOne("SELECT id FROM bot_jogadores WHERE numero = ? OR numero = ?", [$numero, '55'.$numero]);
+$jogGeral = Database::getInstance()->fetchOne("SELECT id FROM bot_jogadores WHERE numero = ? OR numero = ?", [$numero, '55'.$numero]);
 salvarNaCaixaEntrada($numero, $texto, $jogGeral['id'] ?? null);
 
 // ── Verifica lista ativa ──────────────────────────────

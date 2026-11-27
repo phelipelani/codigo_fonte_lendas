@@ -20,10 +20,22 @@ class TimeController
     {
         $times = $this->db->fetchAll("
             SELECT t.id, t.nome, t.logo_url AS logoUrl, t.criado_em AS criadoEm,
+                   (SELECT j.id FROM time_jogadores tj
+                    JOIN jogadores j ON j.id = tj.jogador_id
+                    WHERE tj.time_id = t.id AND tj.is_capitao = 1
+                    LIMIT 1) AS capitao_id,
                    (SELECT j.nome FROM time_jogadores tj
                     JOIN jogadores j ON j.id = tj.jogador_id
                     WHERE tj.time_id = t.id AND tj.is_capitao = 1
-                    LIMIT 1) AS nome_capitao
+                    LIMIT 1) AS nome_capitao,
+                   (SELECT j.foto_url FROM time_jogadores tj
+                    JOIN jogadores j ON j.id = tj.jogador_id
+                    WHERE tj.time_id = t.id AND tj.is_capitao = 1
+                    LIMIT 1) AS foto_capitao,
+                   (SELECT COUNT(*) FROM time_jogadores WHERE time_id = t.id) AS total_jogadores,
+                   (SELECT COUNT(*) FROM campeonatos c WHERE c.time_campeao_id = t.id AND c.formato = 'copa') AS copas,
+                   (SELECT COUNT(*) FROM campeonatos c WHERE c.time_campeao_id = t.id AND c.formato = 'liga') AS ligas,
+                   (SELECT COUNT(*) FROM campeonatos c WHERE c.time_campeao_id = t.id) AS titulos
             FROM times t
             ORDER BY t.nome ASC
         ");
@@ -33,7 +45,13 @@ class TimeController
             'logoUrl' => $t['logoUrl'],
             'logo_url' => $t['logoUrl'],
             'criadoEm' => $t['criadoEm'],
+            'capitao_id' => isset($t['capitao_id']) ? (int)$t['capitao_id'] : null,
             'nome_capitao' => $t['nome_capitao'] ?? null,
+            'foto_capitao' => $t['foto_capitao'] ?? null,
+            'total_jogadores' => (int)($t['total_jogadores'] ?? 0),
+            'copas' => (int)($t['copas'] ?? 0),
+            'ligas' => (int)($t['ligas'] ?? 0),
+            'titulos' => (int)($t['titulos'] ?? 0),
         ], $times);
         http_response_code(200);
         echo json_encode($result, JSON_UNESCAPED_UNICODE);

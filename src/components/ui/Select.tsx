@@ -16,21 +16,21 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-11 w-full items-center justify-between rounded-xl border-2 border-border bg-surface px-4 py-2.5",
-      "text-sm sm:text-base text-textPrimary font-medium",
-      "ring-offset-background placeholder:text-textMuted",
+      "flex h-11 w-full items-center justify-between rounded-xl border border-brandBorder bg-surface px-4 py-2.5",
+      "text-sm sm:text-base text-textPrimary font-sans font-medium",
+      "ring-offset-background placeholder:text-brandMuted",
       "transition-all duration-200",
-      "hover:border-borderLight",
-      "focus:outline-none focus:ring-2 focus:ring-accentPrimary focus:ring-offset-2 focus:border-accentPrimary",
+      "hover:border-brandBorder/80",
+      "focus:outline-none focus:ring-2 focus:ring-brandPink focus:ring-offset-2 focus:border-brandPink",
       "disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-surfaceElevated",
-      "data-[placeholder]:text-textMuted",
+      "data-[placeholder]:text-brandMuted",
       className
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-5 w-5 text-textMuted transition-transform duration-200 data-[state=open]:rotate-180" />
+      <ChevronDown className="h-5 w-5 text-brandMuted transition-transform duration-200 data-[state=open]:rotate-180" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ))
@@ -44,8 +44,8 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-50 min-w-[12rem] overflow-hidden rounded-xl border-2 border-borderLight",
-        "bg-surface/95 backdrop-blur-md text-textPrimary shadow-2xl",
+        "relative z-50 min-w-[12rem] overflow-hidden rounded-xl border border-brandBorder",
+        "bg-surfaceElevated/95 backdrop-blur-md text-textPrimary shadow-2xl font-sans",
         "data-[state=open]:animate-in data-[state=closed]:animate-out",
         "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",

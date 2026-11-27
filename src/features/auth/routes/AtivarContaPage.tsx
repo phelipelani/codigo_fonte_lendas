@@ -164,20 +164,20 @@ export const AtivarContaPage = () => {
         className="relative w-full max-w-md"
       >
         {/* Glow externo */}
-        <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-cyan-500/20 via-teal-500/20 to-cyan-500/20 blur-xl opacity-60" />
+        <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-[#FF087F]/20 via-[#A3FF12]/10 to-[#FF087F]/20 blur-xl opacity-60" />
         
         {/* Card Principal */}
-        <div className="relative rounded-2xl border border-cyan-500/20 bg-[#0a1628]/80 backdrop-blur-xl p-8 shadow-2xl">
+        <div className="relative rounded-2xl border border-brandBorder bg-[#080B12]/85 backdrop-blur-xl p-8 shadow-2xl">
           {/* Linha brilhante no topo */}
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
+          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#FF087F]/50 to-transparent" />
           
           {/* Header */}
           <div className="mb-6 text-center">
             <motion.div 
-              className="relative mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-teal-600 shadow-lg shadow-cyan-500/30"
+              className="relative mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-[#FF087F]/15 border border-[#FF087F]/30 shadow-lg shadow-[#FF087F]/25"
               whileHover={{ scale: 1.05, rotate: 5 }}
             >
-              <UserPlus className="h-10 w-10 text-white" />
+              <UserPlus className="h-10 w-10 text-[#FF087F]" />
               <motion.div
                 className="absolute -top-1 -right-1"
                 animate={{ scale: [1, 1.2, 1], opacity: [0.7, 1, 0.7] }}
@@ -187,31 +187,29 @@ export const AtivarContaPage = () => {
               </motion.div>
             </motion.div>
             
-            <h1 className="mb-2 text-3xl font-black">
-              <span className="bg-gradient-to-r from-cyan-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">
-                Ativar Conta
-              </span>
+            <h1 className="mb-2 text-3xl font-black font-sport uppercase tracking-wider text-textPrimary">
+              Ativar Conta
             </h1>
-            <p className="text-cyan-100/50 text-sm">
+            <p className="text-brandMuted text-xs sm:text-sm font-sans">
               Configure sua conta para acessar o sistema
             </p>
           </div>
 
           {/* Info do Jogador */}
           <motion.div 
-            className="mb-6 flex items-center gap-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4"
+            className="mb-6 flex items-center gap-4 rounded-xl border border-success/30 bg-success/10 p-4"
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.3 }}
           >
-            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 text-lg font-black text-white shadow-lg">
+            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF087F] to-[#FF2692] text-lg font-black text-white shadow-lg font-sport tracking-wider">
               {conviteData.convite.jogador_nome.substring(0, 2).toUpperCase()}
             </div>
             <div className="flex-1">
-              <p className="font-bold text-white">
+              <p className="font-bold text-textPrimary font-sans">
                 {conviteData.convite.jogador_nome}
               </p>
-              <div className="flex items-center gap-2 text-sm text-emerald-400">
+              <div className="flex items-center gap-2 text-xs font-sport uppercase tracking-wider text-success">
                 <CheckCircle className="h-4 w-4" />
                 Convite válido
               </div>
@@ -227,8 +225,8 @@ export const AtivarContaPage = () => {
                 if (ehNativo()) { void loginGoogleNativo(`${url}&app=1`); }
                 else { window.location.href = url; }
               }}
-              className="w-full h-12 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20
-                text-white font-semibold rounded-xl transition-all duration-300 flex items-center justify-center gap-3"
+              className="w-full h-12 bg-white/5 hover:bg-white/10 border border-brandBorder hover:border-[#FF087F]/30
+                text-white font-sans font-semibold rounded-xl transition-all duration-300 flex items-center justify-center gap-3"
             >
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z" fill="#4285F4"/>
@@ -242,9 +240,9 @@ export const AtivarContaPage = () => {
 
           {/* Divisor */}
           <div className="relative flex items-center gap-3 mb-4">
-            <div className="flex-1 h-px bg-cyan-500/20" />
-            <span className="text-xs text-cyan-100/30 font-medium uppercase tracking-widest">ou</span>
-            <div className="flex-1 h-px bg-cyan-500/20" />
+            <div className="flex-1 h-px bg-brandBorder" />
+            <span className="text-xs text-brandMuted font-sport uppercase tracking-widest">ou</span>
+            <div className="flex-1 h-px bg-brandBorder" />
           </div>
 
           {/* Formulário */}
@@ -256,19 +254,19 @@ export const AtivarContaPage = () => {
                 name="username"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-cyan-100/70 font-medium text-sm">Nome de Usuário</FormLabel>
+                    <FormLabel className="text-textSecondary font-sans font-medium text-xs uppercase tracking-wider">Nome de Usuário</FormLabel>
                     <FormControl>
                       <Input
                         placeholder="escolha seu username"
                         autoComplete="username"
                         disabled={isSubmitting}
-                        className="h-12 bg-[#0d1f35]/50 border-cyan-500/20 text-white placeholder:text-cyan-100/30 
-                          focus:border-cyan-400/50 focus:bg-[#0d1f35]/70 focus:ring-2 focus:ring-cyan-500/20
-                          transition-all duration-300 rounded-xl disabled:opacity-50"
+                        className="h-12 bg-[#111722]/90 border-brandBorder text-textPrimary placeholder:text-brandMuted 
+                          focus:border-brandPink focus:bg-[#111722] focus:ring-2 focus:ring-brandPink/25
+                          transition-all duration-200 rounded-xl disabled:opacity-50"
                         {...field}
                       />
                     </FormControl>
-                    <FormMessage className="text-xs text-red-400" />
+                    <FormMessage className="text-xs text-danger" />
                   </FormItem>
                 )}
               />
@@ -279,7 +277,7 @@ export const AtivarContaPage = () => {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-cyan-100/70 font-medium text-sm">Senha</FormLabel>
+                    <FormLabel className="text-textSecondary font-sans font-medium text-xs uppercase tracking-wider">Senha</FormLabel>
                     <FormControl>
                       <div className="relative">
                         <Input
@@ -287,22 +285,22 @@ export const AtivarContaPage = () => {
                           placeholder="••••••••"
                           autoComplete="new-password"
                           disabled={isSubmitting}
-                          className="h-12 pr-12 bg-[#0d1f35]/50 border-cyan-500/20 text-white placeholder:text-cyan-100/30 
-                            focus:border-cyan-400/50 focus:bg-[#0d1f35]/70 focus:ring-2 focus:ring-cyan-500/20
-                            transition-all duration-300 rounded-xl disabled:opacity-50"
+                          className="h-12 pr-12 bg-[#111722]/90 border-brandBorder text-textPrimary placeholder:text-brandMuted 
+                            focus:border-brandPink focus:bg-[#111722] focus:ring-2 focus:ring-brandPink/25
+                            transition-all duration-200 rounded-xl disabled:opacity-50"
                           {...field}
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
                           disabled={isSubmitting}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-cyan-400/50 hover:text-cyan-400 disabled:cursor-not-allowed transition-colors"
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-brandMuted hover:text-textPrimary disabled:cursor-not-allowed transition-colors"
                         >
                           {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>
                       </div>
                     </FormControl>
-                    <FormMessage className="text-xs text-red-400" />
+                    <FormMessage className="text-xs text-danger" />
                   </FormItem>
                 )}
               />
@@ -313,7 +311,7 @@ export const AtivarContaPage = () => {
                 name="confirmPassword"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-cyan-100/70 font-medium text-sm">Confirmar Senha</FormLabel>
+                    <FormLabel className="text-textSecondary font-sans font-medium text-xs uppercase tracking-wider">Confirmar Senha</FormLabel>
                     <FormControl>
                       <div className="relative">
                         <Input
@@ -321,22 +319,22 @@ export const AtivarContaPage = () => {
                           placeholder="••••••••"
                           autoComplete="new-password"
                           disabled={isSubmitting}
-                          className="h-12 pr-12 bg-[#0d1f35]/50 border-cyan-500/20 text-white placeholder:text-cyan-100/30 
-                            focus:border-cyan-400/50 focus:bg-[#0d1f35]/70 focus:ring-2 focus:ring-cyan-500/20
-                            transition-all duration-300 rounded-xl disabled:opacity-50"
+                          className="h-12 pr-12 bg-[#111722]/90 border-brandBorder text-textPrimary placeholder:text-brandMuted 
+                            focus:border-brandPink focus:bg-[#111722] focus:ring-2 focus:ring-brandPink/25
+                            transition-all duration-200 rounded-xl disabled:opacity-50"
                           {...field}
                         />
                         <button
                           type="button"
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                           disabled={isSubmitting}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-cyan-400/50 hover:text-cyan-400 disabled:cursor-not-allowed transition-colors"
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-brandMuted hover:text-textPrimary disabled:cursor-not-allowed transition-colors"
                         >
                           {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>
                       </div>
                     </FormControl>
-                    <FormMessage className="text-xs text-red-400" />
+                    <FormMessage className="text-xs text-danger" />
                   </FormItem>
                 )}
               />
@@ -346,10 +344,8 @@ export const AtivarContaPage = () => {
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full h-12 mt-2 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 
-                    text-white font-bold rounded-xl shadow-lg shadow-cyan-500/25 
-                    border border-cyan-400/20 transition-all duration-300
-                    disabled:opacity-50 disabled:cursor-not-allowed"
+                  variant="neonPink"
+                  className="w-full h-12 mt-2"
                 >
                   {isSubmitting ? (
                     <span className="flex items-center justify-center gap-2">
@@ -366,16 +362,16 @@ export const AtivarContaPage = () => {
 
           {/* Footer */}
           <div className="mt-6 text-center">
-            <p className="text-sm text-cyan-100/40">
+            <p className="text-xs font-sans text-brandMuted">
               Já tem uma conta?{' '}
-              <Link to="/login" className="text-cyan-400 hover:text-cyan-300 transition-colors font-medium">
+              <Link to="/login" className="text-brandPink hover:text-brandPink/80 transition-colors font-medium">
                 Fazer login
               </Link>
             </p>
           </div>
           
           {/* Linha brilhante na base */}
-          <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/20 to-transparent" />
+          <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#FF087F]/30 to-transparent" />
         </div>
       </motion.div>
     </div>

@@ -22,44 +22,85 @@ module.exports = {
     },
     extend: {
       fontFamily: {
-        sans: ['Roboto', ...defaultTheme.fontFamily.sans],
-        display: ['Oswald', ...defaultTheme.fontFamily.sans],
+        sans: ['Inter', 'Roboto', ...defaultTheme.fontFamily.sans],
+        body: ['Inter', 'Roboto', ...defaultTheme.fontFamily.sans],
+        display: ['"Barlow Condensed"', 'Oswald', ...defaultTheme.fontFamily.sans],
+        sport: ['"Barlow Condensed"', 'Oswald', ...defaultTheme.fontFamily.sans],
       },
       colors: {
-        // === CORES BASE ===
-        background: '#030611',
-        surface: 'rgba(8, 20, 33, 0.85)',
-        surfaceElevated: 'rgba(15, 30, 45, 0.95)', // Novo: para cards em destaque
-        surfaceHover: 'rgba(20, 35, 50, 0.9)',     // Novo: hover em cards
-        border: 'rgba(19, 38, 58, 0.7)',
-        borderLight: 'rgba(56, 189, 248, 0.2)',    // Novo: bordas com accent
+        // === PALETA OFICIAL FUTLENDAS ===
+        brandPink: {
+          DEFAULT: '#FF087F',
+          hover: '#FF2692',
+          active: '#D9006C',
+          glow: 'rgba(255, 8, 127, 0.45)',
+          dim: 'rgba(255, 8, 127, 0.12)',
+        },
+        brandLime: {
+          DEFAULT: '#A3FF12',
+          hover: '#B5FF38',
+          active: '#8CE600',
+          glow: 'rgba(163, 255, 18, 0.45)',
+          dim: 'rgba(163, 255, 18, 0.12)',
+        },
+        brandBlack: '#080B12',
+        brandGraphite: '#111722',
+        brandElevated: '#1C2635',
+        brandBorder: '#273244',
+        brandText: '#F4F6FA',
+        brandMuted: '#9AA7B8',
+
+        // === SUPERFÍCIES E FUNDOS ===
+        background: '#080B12',
+        surface: '#111722',
+        surfaceElevated: '#1C2635',
+        surfaceHover: '#222E40',
+        border: '#273244',
+        borderLight: 'rgba(255, 8, 127, 0.25)',
         
         // === TEXTOS ===
-        textPrimary: '#f8fafc',
-        textSecondary: '#ecf3ff',
-        textMuted: 'rgba(203, 213, 245, 0.8)',
+        textPrimary: '#F4F6FA',
+        textSecondary: '#9AA7B8',
+        textMuted: '#64748B',
         
         // === ACENTOS ===
-        accentPrimary: '#38bdf8',      // Azul cyan vibrante
-        accentSecondary: '#facc15',    // Amarelo ouro
-        accentPink: '#ec4899',         // Novo: Rosa vibrante
-        accentPurple: '#8b5cf6',       // Novo: Roxo
-        accentOrange: '#f97316',       // Novo: Laranja
-        accentTransparent: 'rgba(56, 189, 248, 0.7)',
+        accentPrimary: '#FF087F',      // Rosa FutLendas oficial
+        accentSecondary: '#A3FF12',    // Verde-limão oficial
+        accentPink: '#FF087F',
+        accentPurple: '#8B5CF6',
+        accentOrange: '#F97316',
+        neonPink: {
+          DEFAULT: '#FF087F',
+          hover: '#FF2692',
+          active: '#D9006C',
+          glow: 'rgba(255, 8, 127, 0.45)',
+          dim: 'rgba(255, 8, 127, 0.12)',
+        },
+        neonGreen: {
+          DEFAULT: '#A3FF12',
+          hover: '#B5FF38',
+          active: '#8CE600',
+          glow: 'rgba(163, 255, 18, 0.45)',
+          dim: 'rgba(163, 255, 18, 0.12)',
+        },
+        darkBg: '#080B12',
+        darkSurface: '#111722',
+        darkCard: '#1C2635',
+        accentTransparent: 'rgba(255, 8, 127, 0.25)',
         
-        // === ESTADOS ===
-        success: '#10b981',
-        successDark: '#059669',        // Novo: verde escuro
-        danger: '#ef4444',
-        dangerDark: '#dc2626',         // Novo: vermelho escuro
-        warning: '#facc15',
-        info: '#38bdf8',
+        // === ESTADOS SEMÂNTICOS OFICIAIS ===
+        success: '#22C55E',
+        successDark: '#16A34A',
+        danger: '#EF4444',
+        dangerDark: '#DC2626',
+        warning: '#F59E0B',
+        info: '#38BDF8',
         
         // === TRANSPARENTES (para overlays e efeitos) ===
         'accent-orange-transparent': 'rgba(249, 115, 22, 0.18)',
-        'accent-blue-transparent': 'rgba(59, 130, 246, 0.22)',
-        'accent-cyan-transparent': 'rgba(56, 189, 248, 0.15)',
-        'accent-pink-transparent': 'rgba(236, 72, 153, 0.15)',
+        'accent-blue-transparent': 'rgba(255, 8, 127, 0.15)',
+        'accent-cyan-transparent': 'rgba(163, 255, 18, 0.15)',
+        'accent-pink-transparent': 'rgba(255, 8, 127, 0.2)',
       },
       
       // === GRADIENTES ===
@@ -95,6 +136,8 @@ module.exports = {
         'glow-cyan': '0 0 20px rgba(56, 189, 248, 0.3), 0 0 40px rgba(56, 189, 248, 0.1)',
         'glow-gold': '0 0 20px rgba(250, 204, 21, 0.3), 0 0 40px rgba(250, 204, 21, 0.1)',
         'glow-pink': '0 0 20px rgba(236, 72, 153, 0.3), 0 0 40px rgba(236, 72, 153, 0.1)',
+        'glow-neon-pink': '0 0 20px rgba(255, 0, 127, 0.5), 0 0 40px rgba(255, 0, 127, 0.2)',
+        'glow-neon-green': '0 0 20px rgba(0, 255, 136, 0.5), 0 0 40px rgba(0, 255, 136, 0.2)',
         'glow-success': '0 0 20px rgba(16, 185, 129, 0.3), 0 0 40px rgba(16, 185, 129, 0.1)',
         'glow-purple': '0 0 20px rgba(139, 92, 246, 0.3), 0 0 40px rgba(139, 92, 246, 0.1)',
         'card': '0 4px 20px rgba(0, 0, 0, 0.3)',

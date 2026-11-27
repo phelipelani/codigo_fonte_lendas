@@ -14,7 +14,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <div className="relative w-full">
         {leftIcon && (
           <div
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-[#ff007f]"
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-brandMuted transition-colors group-focus-within:text-brandPink"
             aria-hidden="true"
           >
             {leftIcon}
@@ -24,13 +24,13 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           type={type}
           id={id}
           className={cn(
-            "flex h-12 w-full rounded-xl border bg-[#121218]/90 px-4 py-3 text-sm sm:text-base text-white placeholder:text-slate-500",
+            "flex h-12 w-full rounded-xl border bg-[#111722]/90 px-4 py-3 text-sm sm:text-base text-textPrimary placeholder:text-brandMuted font-sans",
             "transition-all duration-200 outline-none",
             leftIcon ? "pl-11" : "pl-4",
             error
-              ? "border-[#ff3366] focus:border-[#ff3366] focus:ring-2 focus:ring-[#ff3366]/30 shadow-[0_0_12px_rgba(255,51,102,0.25)]"
-              : "border-white/10 hover:border-white/20 focus:border-[#ff007f] focus:ring-2 focus:ring-[#ff007f]/30 focus:shadow-[0_0_15px_rgba(255,0,127,0.2)]",
-            "disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-[#0d0d14]",
+              ? "border-danger focus:border-danger focus:ring-2 focus:ring-danger/30 shadow-[0_0_12px_rgba(239,68,68,0.25)]"
+              : "border-brandBorder hover:border-brandBorder/80 focus:border-brandPink focus:ring-2 focus:ring-brandPink/30 focus:shadow-[0_0_15px_rgba(255,8,127,0.25)]",
+            "disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-[#080B12]",
             className
           )}
           ref={ref}

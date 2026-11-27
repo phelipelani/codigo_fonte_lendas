@@ -6,28 +6,30 @@ import { Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-bold uppercase tracking-wider transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08080c] disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-sport font-bold text-sm uppercase tracking-wider transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080B12] disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
   {
     variants: {
       variant: {
-        // Variante Principal: Rosa Neon com Glow Cinematográfico
+        // Variante Principal: Rosa FutLendas oficial (#FF087F)
         neonPink:
-          "bg-gradient-to-r from-[#ff007f] via-[#ff1493] to-[#ff2692] text-white shadow-[0_0_20px_rgba(255,0,127,0.45)] hover:shadow-[0_0_30px_rgba(255,0,127,0.7)] hover:brightness-110 focus-visible:ring-[#ff007f]",
-        // Variante Secundária: Verde Neon
+          "bg-gradient-to-r from-[#FF087F] via-[#FF2692] to-[#FF087F] text-white shadow-[0_0_20px_rgba(255,8,127,0.45)] hover:shadow-[0_0_30px_rgba(255,8,127,0.7)] hover:brightness-110 focus-visible:ring-[#FF087F]",
+        primary:
+          "bg-gradient-to-r from-[#FF087F] via-[#FF2692] to-[#FF087F] text-white shadow-[0_0_20px_rgba(255,8,127,0.45)] hover:shadow-[0_0_30px_rgba(255,8,127,0.7)] hover:brightness-110 focus-visible:ring-[#FF087F]",
+        // Variante Secundária: Verde-Limão oficial (#A3FF12)
         neonGreen:
-          "bg-gradient-to-r from-[#00ff88] via-[#10b981] to-[#26ff9d] text-[#08080c] shadow-[0_0_20px_rgba(0,255,136,0.45)] hover:shadow-[0_0_30px_rgba(0,255,136,0.7)] hover:brightness-110 focus-visible:ring-[#00ff88]",
+          "bg-gradient-to-r from-[#A3FF12] via-[#B5FF38] to-[#A3FF12] text-[#080B12] font-black shadow-[0_0_20px_rgba(163,255,18,0.45)] hover:shadow-[0_0_30px_rgba(163,255,18,0.7)] hover:brightness-110 focus-visible:ring-[#A3FF12]",
         default:
-          "bg-gradient-to-r from-[#ff007f] to-[#ff2692] text-white shadow-lg shadow-[#ff007f]/25 hover:shadow-xl hover:shadow-[#ff007f]/40 hover:brightness-110 focus-visible:ring-[#ff007f]",
+          "bg-gradient-to-r from-[#FF087F] to-[#FF2692] text-white shadow-lg shadow-[#FF087F]/25 hover:shadow-xl hover:shadow-[#FF087F]/40 hover:brightness-110 focus-visible:ring-[#FF087F]",
         destructive:
-          "bg-gradient-to-r from-red-600 to-rose-700 text-white shadow-lg hover:shadow-red-500/30 focus-visible:ring-red-500",
+          "bg-gradient-to-r from-[#EF4444] to-[#DC2626] text-white shadow-lg hover:shadow-[#EF4444]/30 focus-visible:ring-[#EF4444]",
         outline:
-          "border-2 border-white/10 bg-[#121218]/80 backdrop-blur-sm text-white hover:border-[#ff007f]/50 hover:bg-[#181824] hover:shadow-[0_0_15px_rgba(255,0,127,0.25)] focus-visible:ring-[#ff007f]",
+          "border-2 border-[#273244] bg-[#111722]/80 backdrop-blur-sm text-[#F4F6FA] hover:border-[#FF087F]/50 hover:bg-[#1C2635] hover:shadow-[0_0_15px_rgba(255,8,127,0.25)] focus-visible:ring-[#FF087F]",
         secondary:
-          "bg-[#1c1c28] text-white hover:bg-[#252536] border border-white/10 hover:border-white/20 focus-visible:ring-white/20",
+          "bg-[#1C2635] text-[#F4F6FA] hover:bg-[#222E40] border border-[#273244] hover:border-[#FF087F]/30 focus-visible:ring-white/20",
         ghost:
-          "text-slate-300 hover:text-white hover:bg-white/5 focus-visible:ring-white/20",
+          "text-[#9AA7B8] hover:text-[#F4F6FA] hover:bg-[#1C2635]/60 focus-visible:ring-white/20",
         link:
-          "text-[#ff007f] underline-offset-4 hover:underline hover:text-[#ff2692] p-0 h-auto font-medium lowercase tracking-normal",
+          "text-[#FF087F] underline-offset-4 hover:underline hover:text-[#FF2692] p-0 h-auto font-medium lowercase tracking-normal",
       },
       size: {
         default: "h-12 px-6 py-3",

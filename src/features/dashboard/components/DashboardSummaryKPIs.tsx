@@ -18,32 +18,32 @@ export const DashboardSummaryKPIs: React.FC<Props> = ({ totais }) => {
       title: 'Partidas',
       value: totais?.total_partidas ?? 0,
       icon: Activity,
-      color: 'text-cyan-400',
-      bgGlow: 'bg-cyan-500/10 border-cyan-500/20',
+      color: 'text-[#FF087F]',
+      bgGlow: 'bg-[#FF087F]/10 border-[#FF087F]/30',
       link: '/partidas',
     },
     {
       title: 'Gols',
       value: totais?.total_gols ?? 0,
       icon: Goal,
-      color: 'text-emerald-400',
-      bgGlow: 'bg-emerald-500/10 border-emerald-500/20',
+      color: 'text-[#A3FF12]',
+      bgGlow: 'bg-[#A3FF12]/10 border-[#A3FF12]/30',
       link: '/analytics',
     },
     {
       title: 'Jogadores',
       value: totais?.total_jogadores ?? 0,
       icon: Users,
-      color: 'text-purple-400',
-      bgGlow: 'bg-purple-500/10 border-purple-500/20',
+      color: 'text-[#38BDF8]',
+      bgGlow: 'bg-[#38BDF8]/10 border-[#38BDF8]/30',
       link: '/jogadores',
     },
     {
       title: 'Gols / Jogo',
       value: totais?.media_gols ?? 0,
       icon: TrendingUp,
-      color: 'text-amber-400',
-      bgGlow: 'bg-amber-500/10 border-amber-500/20',
+      color: 'text-[#F59E0B]',
+      bgGlow: 'bg-[#F59E0B]/10 border-[#F59E0B]/30',
       link: '/analytics',
     },
   ];
@@ -60,10 +60,10 @@ export const DashboardSummaryKPIs: React.FC<Props> = ({ totais }) => {
               transition={{ delay: idx * 0.05 }}
               whileHover={{ y: -3, scale: 1.01 }}
               whileTap={{ scale: 0.98 }}
-              className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0d1623]/90 backdrop-blur-md p-4 sm:p-5 shadow-lg group hover:border-white/20 transition-all duration-300"
+              className="relative overflow-hidden rounded-2xl border border-brandBorder bg-[#111722]/90 backdrop-blur-md p-4 sm:p-5 shadow-xl group hover:border-[#FF087F]/40 transition-all duration-300"
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-zinc-400">
+                <span className="text-xs font-sans font-semibold uppercase tracking-wider text-brandMuted">
                   {stat.title}
                 </span>
                 <div className={`p-2 rounded-xl border ${stat.bgGlow} transition-transform group-hover:scale-110`}>
@@ -71,7 +71,7 @@ export const DashboardSummaryKPIs: React.FC<Props> = ({ totais }) => {
                 </div>
               </div>
               <div className="flex items-baseline gap-2">
-                <span className="text-2xl sm:text-3xl font-black text-white tabular-nums">
+                <span className="font-sport text-3xl sm:text-4xl font-extrabold text-textPrimary tabular-nums leading-none">
                   {stat.value}
                 </span>
               </div>

@@ -23,7 +23,8 @@ $allowedOrigins = array_filter(array_map('trim', explode(',',
     ($_ENV['FRONTEND_URL_EXTRA'] ?? '')
 )));
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if (in_array($origin, $allowedOrigins, true)) {
+$isLocalhost = (bool)preg_match('#^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$#', $origin);
+if (in_array($origin, $allowedOrigins, true) || $isLocalhost) {
     header("Access-Control-Allow-Origin: {$origin}");
 } elseif (empty($origin)) {
     // Requisição sem Origin (curl, Postman, server-side) — permite
@@ -33,17 +34,55 @@ header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
 header('Vary: Origin');
 
-// Não força JSON em rotas OAuth (que fazem redirect: Google e Mercado Pago)
+// Não força JSON em rotas OAuth ou Proxy de imagens
 $requestUri    = $_SERVER['REQUEST_URI'] ?? '';
-$isOAuthRoute  = strpos($requestUri, '/auth/google') !== false
-              || strpos($requestUri, '/mp/callback')  !== false;
-if (!$isOAuthRoute) {
+$isSpecialRoute = strpos($requestUri, '/auth/google') !== false
+               || strpos($requestUri, '/mp/callback')  !== false
+               || strpos($requestUri, '/proxy-image')  !== false;
+if (!$isSpecialRoute) {
     header('Content-Type: application/json; charset=utf-8');
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
     exit;
+}
+
+// Proxy de imagens (resolve CORS para o Canvas do Vestiário e compartilhamento social)
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && strpos($requestUri, '/proxy-image') !== false) {
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Methods: GET, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+
+    $imageUrl = $_GET['url'] ?? '';
+    if (empty($imageUrl) || !preg_match('#^https?://bucketfutlendas\.s3[a-z0-9\.\-]*\.amazonaws\.com/#i', $imageUrl)) {
+        http_response_code(400);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => true, 'message' => 'URL não permitida para proxy.']);
+        exit;
+    }
+
+    $ch = curl_init($imageUrl);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+    $imgData = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $cType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    curl_close($ch);
+
+    if ($httpCode === 200 && $imgData) {
+        header('Content-Type: ' . ($cType ?: 'image/png'));
+        header('Cache-Control: public, max-age=604800');
+        echo $imgData;
+        exit;
+    } else {
+        http_response_code(404);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => true, 'message' => 'Imagem não encontrada no S3.']);
+        exit;
+    }
 }
 
 // Imports
@@ -309,6 +348,11 @@ try {
         (new JogadorController())->perfilCompleto((int)$m[1]); exit;
     }
 
+    if (preg_match('#^/jogadores/(\d+)/vestiario-config$#', $path, $m) && $method === 'PUT') {
+        AuthMiddleware::handle();
+        (new JogadorController())->updateVestiarioConfig((int)$m[1]); exit;
+    }
+
     if (preg_match('#^/jogadores/(\d+)$#', $path, $m) && $method === 'GET') {
         AuthMiddleware::handle();
         (new JogadorController())->show((int)$m[1]); exit;
@@ -415,6 +459,34 @@ try {
     // =========================================================
     // RODADAS — delegado ao RodadaController
     // =========================================================
+
+        // =========================================================
+    // RACHÕES — Módulo Independente de Rachões
+    // =========================================================
+    if ($path === '/rachoes/stats' && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new RodadaController())->rachoesStats(); exit;
+    }
+    if ($path === '/rachoes' && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new RodadaController())->listRachoes(); exit;
+    }
+    if ($path === '/rachoes' && $method === 'POST') {
+        AuthMiddleware::isAdmin();
+        (new RodadaController())->createRachao(); exit;
+    }
+    if (preg_match('#^/rachoes/(\d+)$#', $path, $m) && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new RodadaController())->show((int)$m[1]); exit;
+    }
+    if (preg_match('#^/rachoes/(\d+)/config$#', $path, $m) && $method === 'PUT') {
+        AuthMiddleware::isAdmin();
+        (new RodadaController())->updateRachaoConfig((int)$m[1]); exit;
+    }
+    if (preg_match('#^/rachoes/(\d+)$#', $path, $m) && $method === 'DELETE') {
+        AuthMiddleware::isAdmin();
+        (new RodadaController())->destroy((int)$m[1]); exit;
+    }
 
     // Criar rodada (admin)
     if (preg_match('#^/rodadas/liga/(\d+)$#', $path, $m) && $method === 'POST') {
@@ -978,6 +1050,42 @@ try {
         } catch (Exception $ex) {
             throw new HttpError('Erro ao fazer upload: ' . $ex->getMessage(), 500);
         }
+    }
+
+    // =========================================================
+    // PROXY DE IMAGEM — CORS Safe para processamento de IA/Canvas
+    // =========================================================
+    if ($path === '/proxy/foto' && $method === 'GET') {
+        $targetUrl = $_GET['url'] ?? '';
+        if (empty($targetUrl) || !filter_var($targetUrl, FILTER_VALIDATE_URL)) {
+            throw new HttpError('URL de imagem invalida.', 400);
+        }
+
+        $scheme = parse_url($targetUrl, PHP_URL_SCHEME);
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            throw new HttpError('Esquema de URL nao suportado.', 400);
+        }
+
+        $ctx = stream_context_create([
+            'http' => [
+                'timeout' => 15,
+                'header'  => "User-Agent: FutLendas/1.0\r\n"
+            ]
+        ]);
+
+        $imgData = @file_get_contents($targetUrl, false, $ctx);
+        if ($imgData === false) {
+            throw new HttpError('Nao foi possivel carregar a imagem original.', 502);
+        }
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $detectedMime = $finfo->buffer($imgData) ?: 'image/jpeg';
+
+        header('Content-Type: ' . $detectedMime);
+        header('Access-Control-Allow-Origin: *');
+        header('Cache-Control: public, max-age=86400');
+        echo $imgData;
+        exit;
     }
 
     // =========================================================

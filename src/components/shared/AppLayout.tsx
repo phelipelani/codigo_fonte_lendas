@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import BottomNav from './BottomNav';
 import MobileHeader from './MobileHeader';
+import { MoreOptionsMenu } from './MoreOptionsMenu';
 import { AnimatedBackground } from '@/components/ui/AnimatedBackground';
 import { useAppStore } from '@/store/useAppStore';
 import { cn } from '@/lib/utils';
@@ -38,60 +39,60 @@ export const AppLayout = () => {
       {/* Mobile Header — logo + notificações + perfil */}
       <MobileHeader />
 
-      {/* Sidebar — desktop permanente; mobile via menu hamburger */}
+      {/* Sidebar — desktop permanente; mobile via gaveta/menu */}
       <Sidebar />
 
       {/*
-        Mobile  : pt-2 (sem mais top bar!) + pb-20 (bottom nav 64px + safe area)
+        Mobile  : pt-14 (mobile header 56px) + pb-24 (bottom nav 64px + padding segurança)
         Desktop : pl = largura da sidebar, sem pt/pb extra
       */}
       <div
         className={cn(
           'relative z-10 flex h-full flex-1 flex-col overflow-y-auto overflow-x-hidden',
           'transition-[padding] duration-300 ease-in-out',
-          // Mobile: pt-14 (header) + pb-20 (bottom nav)
-          'pt-14 pb-20 lg:pt-0 lg:pb-0',
+          // Mobile: pt-14 (header) + pb-24 (bottom nav seguro)
+          'pt-14 pb-24 lg:pt-0 lg:pb-0',
           // Desktop: recua conforme sidebar
           isSidebarCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[280px]',
         )}
       >
         <main className="flex-1 px-3 py-3 sm:px-4 sm:py-5 md:px-6 md:py-6 lg:px-8 lg:py-8">
           <div className="mx-auto w-full max-w-[1600px]">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={location.pathname}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.22, ease: [0.25, 0.1, 0.25, 1] }}
-              >
-                <ErrorBoundary>
-                  <Suspense fallback={<PageFallback />}>
-                    <Outlet />
-                  </Suspense>
-                </ErrorBoundary>
-              </motion.div>
-            </AnimatePresence>
+            <ErrorBoundary>
+              <Suspense fallback={<PageFallback />}>
+                <motion.div
+                  key={location.pathname}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.18, ease: [0.25, 0.1, 0.25, 1] }}
+                >
+                  <Outlet />
+                </motion.div>
+              </Suspense>
+            </ErrorBoundary>
           </div>
         </main>
 
-        {/* Footer — só aparece no desktop */}
-        <footer className="mt-auto border-t border-cyan-500/10 bg-[#0a1628]/40 backdrop-blur-md py-4 px-4 sm:px-6 lg:px-8 hidden lg:block">
-          <div className="mx-auto w-full max-w-[1600px] flex items-center justify-between text-xs text-cyan-100/40">
-            <p className="flex items-center gap-2">
-              <span className="font-semibold text-cyan-400">FUTLENDAS</span>
+        {/* Footer — visível no desktop */}
+        <footer className="mt-auto border-t border-[#273244] bg-[#080B12]/80 backdrop-blur-md py-4 px-4 sm:px-6 lg:px-8 hidden lg:block">
+          <div className="mx-auto w-full max-w-[1600px] flex items-center justify-between text-xs text-[#9AA7B8]">
+            <p className="flex items-center gap-2 font-sport tracking-wider uppercase">
+              <span className="font-bold text-[#FF087F]">FUTLENDAS</span>
               <span>•</span>
-              <span>Sistema de Gestão de Futebol Amador</span>
+              <span>Rachas • Jogadores • Evolução</span>
             </p>
-            <p className="flex items-center gap-1">
-              Feito Por Lani <span className="text-cyan-400 animate-pulse">❤️</span>
+            <p className="flex items-center gap-1 font-sans text-[11px] text-[#9AA7B8]/70">
+              Feito Por Lani <span className="text-[#FF087F] animate-pulse">❤️</span>
             </p>
           </div>
         </footer>
       </div>
 
-      {/* Bottom Navigation — somente mobile */}
+      {/* Navegação Inferior Mobile */}
       <BottomNav />
+
+      {/* Menu Gaveta Expansível "Mais Opções" */}
+      <MoreOptionsMenu />
     </div>
   );
 };

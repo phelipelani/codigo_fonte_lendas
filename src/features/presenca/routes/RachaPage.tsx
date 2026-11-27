@@ -1,6 +1,6 @@
 // Arquivo: src/features/presenca/routes/RachaPage.tsx
 //
-// Tela principal de gestao de presenca/racha. Tabs:
+// Tela principal de gestão de presença/racha. Tabs:
 //   1. Lista atual    — confirmados / pendentes / ausentes da semana
 //   2. Jogadores      — CRUD do bot (adicionar/editar/desativar)
 //   3. Comunicado     — mensagem em massa
@@ -78,22 +78,26 @@ export const RachaPage: React.FC = () => {
   const lista = dados?.lista ?? null;
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       {/* ===== Header ===== */}
-      <header className="mb-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <header>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-3xl md:text-4xl font-black">
-              <span className="bg-gradient-to-r from-cyan-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">
-                Racha — Gestão de Presença
+            <div className="flex items-center gap-2 mb-1">
+              <span className="h-2 w-2 rounded-full bg-[#A3FF12] animate-pulse" />
+              <span className="text-[11px] font-sport font-black uppercase tracking-widest text-[#A3FF12]">
+                Bot de Presença WhatsApp
               </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-sport font-black uppercase tracking-wider text-[#F4F6FA]">
+              Racha — Gestão de Presença
             </h1>
-            <p className="mt-1 text-cyan-100/50 text-sm">
-              Bot de convocação semanal pelo WhatsApp
+            <p className="mt-1 text-xs sm:text-sm font-sans text-[#9AA7B8]">
+              Controle de confirmações, lista de espera e convocações automáticas
             </p>
           </div>
 
-          {/* Botoes de acao globais — somente admin, e se ja existe lista */}
+          {/* Botões de ação globais — somente admin, e se já existe lista */}
           {lista && isAdmin && (
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -102,10 +106,10 @@ export const RachaPage: React.FC = () => {
                 onClick={() => sincronizarMut.mutate()}
                 disabled={sincronizarMut.isPending}
                 title="Busca mensagens enviadas enquanto o bot estava fora e atualiza a lista"
-                className="border-violet-500/30 text-violet-200 hover:bg-violet-500/10 disabled:opacity-40"
+                className="bg-[#1C2635] border-[#273244] text-[#F4F6FA] hover:text-[#A3FF12] hover:border-[#A3FF12]/50 font-sport uppercase tracking-wider text-xs"
               >
-                <Zap className={cn('mr-2 h-4 w-4', sincronizarMut.isPending && 'animate-pulse')} />
-                {sincronizarMut.isPending ? 'Sincronizando...' : 'Sincronizar respostas'}
+                <Zap className={cn('mr-1.5 h-3.5 w-3.5 text-[#A3FF12]', sincronizarMut.isPending && 'animate-pulse')} />
+                {sincronizarMut.isPending ? 'Sincronizando...' : 'Sincronizar'}
               </Button>
 
               <Button
@@ -114,9 +118,9 @@ export const RachaPage: React.FC = () => {
                 onClick={() => reenviarMut.mutate()}
                 disabled={reenviarMut.isPending || !!lista?.fechado}
                 title="Reenvia a mensagem de convocação para quem ainda não respondeu"
-                className="border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/10 disabled:opacity-40"
+                className="bg-[#1C2635] border-[#273244] text-[#22C55E] hover:bg-[#22C55E]/10 hover:border-[#22C55E]/40 font-sport uppercase tracking-wider text-xs"
               >
-                <MessageCircle className={cn('mr-2 h-4 w-4', reenviarMut.isPending && 'animate-pulse')} />
+                <MessageCircle className={cn('mr-1.5 h-3.5 w-3.5', reenviarMut.isPending && 'animate-pulse')} />
                 {reenviarMut.isPending ? 'Enviando...' : 'Reenviar convocação'}
               </Button>
 
@@ -125,9 +129,9 @@ export const RachaPage: React.FC = () => {
                 variant="outline"
                 onClick={() => recarregarMut.mutate()}
                 disabled={recarregarMut.isPending}
-                className="border-cyan-500/30 text-cyan-200 hover:bg-cyan-500/10"
+                className="bg-[#1C2635] border-[#273244] text-[#38BDF8] hover:bg-[#38BDF8]/10 hover:border-[#38BDF8]/40 font-sport uppercase tracking-wider text-xs"
               >
-                <RefreshCw className={cn('mr-2 h-4 w-4', recarregarMut.isPending && 'animate-spin')} />
+                <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', recarregarMut.isPending && 'animate-spin')} />
                 Reenviar relatório
               </Button>
 
@@ -137,17 +141,19 @@ export const RachaPage: React.FC = () => {
                 onClick={() => fecharMut.mutate()}
                 disabled={fecharMut.isPending}
                 className={cn(
-                  'border-amber-500/30 text-amber-200 hover:bg-amber-500/10',
-                  lista.fechado && 'border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/10'
+                  'bg-[#1C2635] border-[#273244] font-sport uppercase tracking-wider text-xs transition-colors',
+                  lista.fechado
+                    ? 'text-[#22C55E] hover:bg-[#22C55E]/10 hover:border-[#22C55E]/40'
+                    : 'text-[#F59E0B] hover:bg-[#F59E0B]/10 hover:border-[#F59E0B]/40'
                 )}
               >
                 {lista.fechado ? (
                   <>
-                    <Unlock className="mr-2 h-4 w-4" /> Reabrir lista
+                    <Unlock className="mr-1.5 h-3.5 w-3.5 text-[#22C55E]" /> Reabrir lista
                   </>
                 ) : (
                   <>
-                    <Lock className="mr-2 h-4 w-4" /> Fechar lista
+                    <Lock className="mr-1.5 h-3.5 w-3.5 text-[#F59E0B]" /> Fechar lista
                   </>
                 )}
               </Button>
@@ -159,7 +165,7 @@ export const RachaPage: React.FC = () => {
               onClick={() => dispararMut.mutate()}
               disabled={dispararMut.isPending}
               size="sm"
-              className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold"
+              className="bg-gradient-to-r from-[#A3FF12] to-[#8BE600] text-[#080B12] hover:opacity-90 font-sport font-black uppercase tracking-wider shadow-lg shadow-[#A3FF12]/20"
             >
               <Send className="mr-2 h-4 w-4" />
               {dispararMut.isPending ? 'Disparando...' : 'Disparar lista nova'}
@@ -174,40 +180,45 @@ export const RachaPage: React.FC = () => {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           className={cn(
-            'mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 backdrop-blur-md',
+            'flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 backdrop-blur-md shadow-lg',
             lista.fechado
-              ? 'bg-amber-500/10 border-amber-500/30'
-              : 'bg-emerald-500/10 border-emerald-500/30'
+              ? 'bg-[#111722] border-[#F59E0B]/30'
+              : 'bg-[#111722] border-[#22C55E]/30'
           )}
         >
           <div className="flex items-center gap-3">
             <span
               className={cn(
-                'inline-flex h-2.5 w-2.5 rounded-full',
-                lista.fechado ? 'bg-amber-400' : 'bg-emerald-400 animate-pulse'
+                'inline-flex h-3 w-3 rounded-full',
+                lista.fechado ? 'bg-[#F59E0B]' : 'bg-[#22C55E] animate-pulse'
               )}
             />
             <div>
-              <div className="text-xs font-semibold uppercase tracking-widest text-cyan-100/60">
-                Lista de {dados?.config?.dia_racha || 'racha'}
+              <div className="text-[10px] font-sport font-black uppercase tracking-widest text-[#9AA7B8]">
+                Lista de {dados?.config?.dia_racha || 'Racha'}
               </div>
-              <div className="text-sm sm:text-base font-bold text-white">
+              <div className="text-sm sm:text-base font-sport font-black uppercase tracking-wider text-[#F4F6FA]">
                 {lista.data_racha} • {lista.fechado ? 'Fechada' : 'Aberta'}
-                {lista.disparado && !lista.fechado && ' • Disparada'}
+                {lista.disparado && !lista.fechado && ' • Convocação Disparada'}
               </div>
             </div>
           </div>
           {dados?.config && (
-            <div className="text-xs sm:text-sm text-cyan-100/60">
-              {dados.config.local_racha} • {dados.config.horario_racha}
+            <div className="text-xs sm:text-sm font-sans text-[#9AA7B8] flex items-center gap-2">
+              <span className="px-2.5 py-1 rounded-lg bg-[#1C2635] border border-[#273244] text-[#F4F6FA]">
+                {dados.config.local_racha}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-[#1C2635] border border-[#273244] text-[#A3FF12] font-sport font-bold">
+                {dados.config.horario_racha}
+              </span>
             </div>
           )}
         </motion.div>
       )}
 
       {/* ===== Tabs ===== */}
-      <div className="mb-5 overflow-x-auto">
-        <div className="flex min-w-max items-center gap-1 rounded-xl border border-cyan-500/20 bg-[#0a1628]/50 p-1 backdrop-blur-md">
+      <div className="overflow-x-auto pb-1">
+        <div className="flex min-w-max items-center gap-1 rounded-2xl border border-[#273244] bg-[#111722] p-1.5 shadow-md">
           {tabsVisiveis.map((t) => {
             const Icon = t.icon;
             const ativo = tab === t.id;
@@ -217,13 +228,13 @@ export const RachaPage: React.FC = () => {
                 type="button"
                 onClick={() => setTab(t.id)}
                 className={cn(
-                  'flex items-center gap-2 rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-all',
+                  'flex items-center gap-2 rounded-xl px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-sport font-bold uppercase tracking-wider transition-all',
                   ativo
-                    ? 'bg-gradient-to-r from-cyan-500/30 to-teal-500/30 text-cyan-100 shadow-inner border border-cyan-400/30'
-                    : 'text-cyan-100/50 hover:text-cyan-100 hover:bg-cyan-500/10'
+                    ? 'bg-[#1C2635] text-[#F4F6FA] border border-[#FF087F]/40 shadow-sm shadow-[#FF087F]/20 font-black'
+                    : 'text-[#9AA7B8] hover:text-[#F4F6FA] hover:bg-[#1C2635]/50'
                 )}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className={cn('h-4 w-4', ativo ? 'text-[#FF087F]' : 'text-[#9AA7B8]')} />
                 {t.label}
               </button>
             );
@@ -231,7 +242,7 @@ export const RachaPage: React.FC = () => {
         </div>
       </div>
 
-      {/* ===== Conteudo ===== */}
+      {/* ===== Conteúdo ===== */}
       <motion.div
         key={tab}
         initial={{ opacity: 0, y: 8 }}
@@ -247,3 +258,5 @@ export const RachaPage: React.FC = () => {
     </div>
   );
 };
+
+export default RachaPage;

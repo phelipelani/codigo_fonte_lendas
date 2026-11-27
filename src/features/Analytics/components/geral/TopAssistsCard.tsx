@@ -1,5 +1,6 @@
-import { memo } from 'react';
-import { motion } from 'framer-motion';
+// Arquivo: src/features/Analytics/components/geral/TopAssistsCard.tsx
+// Card de Garçons (Assistências) no Módulo Desempenho
+import React, { memo } from 'react';
 import { Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -7,42 +8,95 @@ export const TopAssistsCard = memo(({ garcons }: { garcons: any[] }) => {
   const top5 = garcons?.slice(0, 5) || [];
 
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="h-full rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-4 md:p-5 flex flex-col">
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Target size={16} className="text-cyan-400" />
+    <div className="h-full rounded-2xl border border-[#273244] bg-[#111722]/90 backdrop-blur-md p-4 sm:p-5 flex flex-col justify-between shadow-lg">
+      <div className="flex items-start justify-between mb-3 pb-3 border-b border-[#273244]/60">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-[#38BDF8]">
+            <Target size={16} />
+          </div>
           <div>
-            <h3 className="font-bold text-white text-xs uppercase tracking-wider">Garçom</h3>
-            <p className="text-[9px] text-textMuted uppercase">Mais assistências</p>
+            <h3 className="font-sport font-black text-sm text-white uppercase tracking-wider">
+              Garçom
+            </h3>
+            <p className="font-sans text-[11px] text-[#9AA7B8]">
+              Líderes de assistências
+            </p>
           </div>
         </div>
-        <button className="text-[10px] text-cyan-400 font-bold hover:text-cyan-300">Ver todos</button>
+        <span className="font-sport text-xs font-bold text-[#38BDF8] uppercase tracking-wider">
+          Top 5
+        </span>
       </div>
 
       <div className="flex-1 flex flex-col justify-between">
-        <div className="grid grid-cols-[16px_1fr_30px_30px] gap-2 pb-2 mb-2 border-b border-border/50">
-          <div></div>
-          <div></div>
-          <div className="text-[9px] font-bold text-textMuted text-right uppercase">Ast</div>
-          <div className="text-[9px] font-bold text-textMuted text-right uppercase">Méd</div>
+        <div className="grid grid-cols-[20px_1fr_45px_45px] gap-2 pb-1.5 mb-1.5 border-b border-[#273244]/40 font-sport text-[10px] font-bold text-[#9AA7B8] uppercase">
+          <div className="text-center">#</div>
+          <div>Atleta</div>
+          <div className="text-right">Ast</div>
+          <div className="text-right">Méd</div>
         </div>
 
-        {top5.map((a: any, i: number) => (
-          <div key={a.id} className="grid grid-cols-[16px_1fr_30px_30px] gap-2 items-center py-1.5">
-            <span className={cn("text-[10px] font-black text-center", i === 0 ? "text-amber-400" : "text-textMuted")}>{i+1}</span>
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-5 h-5 rounded-full overflow-hidden bg-surfaceElevated shrink-0">
-                {a.foto_url ? <img src={a.foto_url} className="w-full h-full object-cover" /> : null}
+        <div className="space-y-1.5">
+          {top5.map((a: any, i: number) => (
+            <div
+              key={a.id}
+              className="grid grid-cols-[20px_1fr_45px_45px] gap-2 items-center py-1.5 px-2 rounded-xl bg-[#1C2635]/40 hover:bg-[#1C2635] border border-white/[0.02] transition-colors"
+            >
+              <span
+                className={cn(
+                  'font-sport text-xs font-black text-center',
+                  i === 0
+                    ? 'text-[#FFD86A]'
+                    : i === 1
+                    ? 'text-[#E2E7EC]'
+                    : i === 2
+                    ? 'text-[#D39A62]'
+                    : 'text-[#9AA7B8]'
+                )}
+              >
+                {i === 0 ? '👑' : i + 1}
+              </span>
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-6 h-6 rounded-full overflow-hidden bg-[#1C2635] border border-[#273244] shrink-0">
+                  {a.foto_url ? (
+                    <img
+                      src={a.foto_url}
+                      className="w-full h-full object-cover"
+                      alt={a.nome}
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center font-sport text-[10px] font-bold text-[#9AA7B8]">
+                      {a.nome?.substring(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                </div>
+                <span
+                  className={cn(
+                    'font-sport text-xs font-bold truncate',
+                    i === 0 ? 'text-white' : 'text-[#F4F6FA]'
+                  )}
+                >
+                  {a.nome}
+                </span>
               </div>
-              <span className={cn("text-xs font-bold truncate", i === 0 ? "text-white" : "text-slate-300")}>{a.nome}</span>
+              <span className="font-sport font-black text-sm text-[#38BDF8] text-right">
+                {a.assistencias}
+              </span>
+              <span className="font-sport font-bold text-xs text-[#9AA7B8] text-right">
+                {a.media}
+              </span>
             </div>
-            <span className="text-sm font-black text-cyan-400 text-right">{a.assistencias}</span>
-            <span className="text-[10px] font-bold text-textMuted text-right">{a.media}</span>
-          </div>
-        ))}
+          ))}
+        </div>
 
-        {top5.length === 0 && <p className="text-xs text-textMuted text-center py-4">Nenhum dado</p>}
+        {top5.length === 0 && (
+          <p className="font-sans text-xs text-[#9AA7B8] text-center py-6">
+            Nenhum dado registrado
+          </p>
+        )}
       </div>
-    </motion.div>
+    </div>
   );
 });
+
+export default TopAssistsCard;

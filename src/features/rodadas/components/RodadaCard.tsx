@@ -41,110 +41,131 @@ export const RodadaCard: React.FC<RodadaCardProps> = ({
   const { dia, mes } = formatarDataCurta(rodada.data);
 
   const statusConfig = isFinalizada
-    ? { gradient: 'from-emerald-500 to-teal-600', text: 'text-emerald-400', bg: 'bg-emerald-500', border: 'border-emerald-500/30', label: 'Finalizada', icon: CheckCircle }
-    : { gradient: 'from-cyan-500 to-blue-600', text: 'text-cyan-400', bg: 'bg-cyan-500', border: 'border-cyan-500/30', label: 'Aberta', icon: Clock };
+    ? {
+        gradient: 'from-[#22C55E] to-[#15803D]',
+        text: 'text-[#22C55E]',
+        bg: 'bg-[#22C55E]',
+        border: 'border-[#22C55E]/30',
+        label: 'Finalizada',
+        icon: CheckCircle
+      }
+    : {
+        gradient: 'from-[#FF087F] to-[#E0066F]',
+        text: 'text-[#FF087F]',
+        bg: 'bg-[#FF087F]',
+        border: 'border-[#FF087F]/30',
+        label: 'Em Aberto',
+        icon: Clock
+      };
+
+  const StatusIcon = statusConfig.icon;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.05 }}
-      whileHover={{ y: -4 }}
+      whileHover={{ y: -3 }}
       className="group"
     >
       <div className={cn(
-        "relative overflow-hidden rounded-xl border bg-[#0a1628]/50 backdrop-blur-md transition-all duration-300",
-        "hover:shadow-xl hover:shadow-cyan-500/10",
+        "relative overflow-hidden rounded-2xl border bg-[#111722] backdrop-blur-md transition-all duration-300 shadow-lg",
+        "hover:border-[#FF087F]/40 hover:shadow-xl hover:shadow-[#FF087F]/10",
         statusConfig.border
       )}>
-        {/* Linha colorida no topo */}
+        {/* Linha no topo */}
         <div className={cn("absolute top-0 left-0 right-0 h-1 bg-gradient-to-r", statusConfig.gradient)} />
 
-        <div className="p-4">
+        <div className="p-4 md:p-5">
           {/* Header */}
           <div className="flex items-center gap-4 mb-4">
             {/* Data estilizada */}
             <div className={cn(
-              "flex flex-col items-center justify-center w-16 h-16 rounded-xl bg-gradient-to-br text-white shadow-lg",
+              "flex flex-col items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br text-white shadow-md flex-shrink-0 font-sport",
               statusConfig.gradient
             )}>
               <span className="text-2xl font-black leading-none">{dia}</span>
-              <span className="text-[10px] font-bold uppercase opacity-80">{mes}</span>
+              <span className="text-[10px] font-black uppercase tracking-wider opacity-90">{mes}</span>
             </div>
 
             {/* Info */}
             <div className="flex-1 min-w-0">
               <Link
                 to={`/ligas/${ligaId}/rodadas/${rodada.id}/gerenciar`}
-                className="group/link"
+                className="group/link block"
               >
-                <h3 className="font-bold text-white text-lg group-hover/link:text-cyan-300 transition-colors">
-                  Rodada
+                <h3 className="font-sport font-black uppercase tracking-wider text-white text-base md:text-lg truncate group-hover/link:text-[#FF087F] transition-colors">
+                  Rodada #{rodada.numero || rodada.id}
                 </h3>
               </Link>
-              <p className="text-xs text-cyan-100/50">{formatarData(rodada.data)}</p>
               
-              {/* Badge de status */}
-              <div className={cn(
-                "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold mt-1.5",
-                `${statusConfig.bg}/20 ${statusConfig.text}`
-              )}>
-                <statusConfig.icon size={10} />
-                {statusConfig.label}
+              <div className="flex items-center gap-2 mt-1">
+                <span className={cn(
+                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-sport font-bold uppercase tracking-wider border",
+                  `${statusConfig.bg}/15 ${statusConfig.text} border-current/20`
+                )}>
+                  <StatusIcon size={10} />
+                  {statusConfig.label}
+                </span>
+                
+                <span className="text-[11px] font-sans text-[#9AA7B8] truncate">
+                  {formatarData(rodada.data)}
+                </span>
               </div>
             </div>
           </div>
 
           {/* Ações */}
-          <div className="flex items-center gap-2">
-            {/* Gerenciar - Principal */}
-            <Button 
-              asChild 
-              size="sm" 
+          <div className="flex items-center gap-2 pt-3 border-t border-[#273244]/60">
+            {/* Ação Principal */}
+            <Button
+              asChild
+              size="sm"
               className={cn(
-                "flex-1 h-9 font-semibold text-xs text-white",
-                isFinalizada 
-                  ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500"
-                  : "bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500"
+                "flex-1 h-9 font-sport font-black uppercase tracking-wider text-xs shadow-md transition-all",
+                isFinalizada
+                  ? "bg-[#1C2635] border border-[#273244] text-[#F4F6FA] hover:text-[#A3FF12] hover:border-[#A3FF12]/40"
+                  : "bg-gradient-to-r from-[#FF087F] to-[#E0066F] text-white hover:opacity-95 shadow-[#FF087F]/20"
               )}
             >
               <Link to={`/ligas/${ligaId}/rodadas/${rodada.id}/gerenciar`}>
                 {isFinalizada ? (
                   <>
-                    <Eye size={14} className="mr-1.5" />
+                    <Eye className="mr-1.5 h-3.5 w-3.5" />
                     Ver Resumo
                   </>
                 ) : (
                   <>
-                    <Play size={14} className="mr-1.5" />
-                    Gerenciar
+                    <Play className="mr-1.5 h-3.5 w-3.5 fill-current" />
+                    Gerenciar Súmula
                   </>
                 )}
-                <ChevronRight size={14} className="ml-1" />
+                <ChevronRight className="ml-auto h-4 w-4 opacity-60" />
               </Link>
             </Button>
 
-            {/* Editar */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onEdit(rodada)}
-              disabled={isFinalizada}
-              className="h-9 px-2 text-cyan-400 hover:text-cyan-300 hover:bg-cyan-500/10 disabled:opacity-30"
-              title={isFinalizada ? 'Não pode editar rodada finalizada' : 'Editar data'}
-            >
-              <Edit size={16} />
-            </Button>
+            {/* Editar (apenas abertas) */}
+            {!isFinalizada && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onEdit(rodada)}
+                className="h-9 px-2.5 rounded-xl border border-[#273244] bg-[#1C2635] text-[#9AA7B8] hover:text-[#FF087F] hover:bg-[#FF087F]/10"
+                title="Editar"
+              >
+                <Edit size={14} />
+              </Button>
+            )}
 
             {/* Deletar */}
             <Button
               variant="ghost"
               size="sm"
               onClick={handleDeleteClick}
-              className="h-9 px-2 text-red-400 hover:text-red-300 hover:bg-red-500/10"
-              title="Deletar rodada"
+              className="h-9 px-2.5 rounded-xl border border-[#273244] bg-[#1C2635] text-[#EF4444] hover:text-white hover:bg-[#EF4444]"
+              title="Deletar"
             >
-              <Trash2 size={16} />
+              <Trash2 size={14} />
             </Button>
           </div>
         </div>

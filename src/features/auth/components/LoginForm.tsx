@@ -46,7 +46,13 @@ export const LoginForm: React.FC<LoginFormProps> = () => {
       void loginGoogleNativo(`${GOOGLE_AUTH_URL}?app=1`)
     } else {
       // No navegador Web
-      window.location.href = GOOGLE_AUTH_URL
+      const isLocal =
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1'
+      const url = isLocal
+        ? `${GOOGLE_AUTH_URL}?origin=${encodeURIComponent(window.location.origin)}`
+        : GOOGLE_AUTH_URL
+      window.location.href = url
     }
   }
 

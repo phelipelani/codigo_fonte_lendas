@@ -1,0 +1,2 @@
+DESCRIBE usuarios;
+DESCRIBE jogadores;

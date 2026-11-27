@@ -1,0 +1,1 @@
+SHOW CREATE TABLE campeonato_estatisticas_partida;

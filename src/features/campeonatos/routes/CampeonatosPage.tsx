@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useCampeonatos } from '@/api/campeonatoApi';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Loader2, AlertCircle, RefreshCw, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { getApiDateTimestamp } from '@/lib/utils';
 
@@ -19,7 +19,7 @@ import {
 
 export function CampeonatosPage() {
   const { isAdmin } = useAuth();
-  const { data: campeonatos, isLoading, isError } = useCampeonatos();
+  const { data: campeonatos, isLoading, isError, refetch } = useCampeonatos();
 
   const [busca, setBusca] = useState('');
   const [status, setStatus] = useState('todos');
@@ -60,18 +60,32 @@ export function CampeonatosPage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-cyan-400" size={32} />
+      <div className="flex h-64 flex-col items-center justify-center gap-3">
+        <Loader2 className="animate-spin text-[#FF087F]" size={36} />
+        <span className="text-xs font-sport uppercase tracking-widest text-[#9AA7B8]">
+          Carregando competições...
+        </span>
       </div>
     );
   }
 
   if (isError) {
     return (
-      <div className="p-8 flex flex-col items-center text-center">
-        <AlertCircle size={48} className="text-red-500 mb-4 opacity-50" />
-        <h2 className="text-lg font-bold text-white mb-2">Não foi possível carregar os campeonatos.</h2>
-        <Button onClick={() => window.location.reload()} variant="outline" className="mt-4">Tentar novamente</Button>
+      <div className="p-8 max-w-lg mx-auto flex flex-col items-center text-center rounded-2xl border border-red-500/30 bg-[#111722] mt-12 shadow-xl">
+        <AlertCircle size={42} className="text-[#EF4444] mb-3" />
+        <h2 className="text-lg font-sport font-black uppercase tracking-wider text-white mb-1">
+          Não foi possível carregar os campeonatos
+        </h2>
+        <p className="text-xs text-[#9AA7B8] mb-4">
+          Falha na comunicação com o servidor de competições
+        </p>
+        <Button
+          onClick={() => refetch()}
+          variant="outline"
+          className="border-[#273244] bg-[#1C2635] text-[#F4F6FA] hover:text-[#A3FF12] hover:border-[#A3FF12]/40 font-sport uppercase tracking-wider text-xs"
+        >
+          <RefreshCw size={14} className="mr-1.5" /> Tentar novamente
+        </Button>
       </div>
     );
   }
@@ -91,22 +105,29 @@ export function CampeonatosPage() {
         />
 
         {visibleItems.length === 0 ? (
-          <div className="rounded-xl border border-border/50 bg-surface/50 p-8 flex flex-col items-center justify-center text-center mb-12">
-             <div className="text-4xl mb-4">🏆</div>
-             <h3 className="text-lg font-bold text-white">Nenhum campeonato encontrado.</h3>
-             <p className="text-sm text-textMuted mt-2 max-w-sm">Tente limpar os filtros ou crie o primeiro campeonato para começar a construir a história do FutLendas.</p>
+          <div className="rounded-2xl border border-[#273244] bg-[#111722] p-10 flex flex-col items-center justify-center text-center mb-12 shadow-lg">
+             <Trophy size={40} className="text-[#9AA7B8]/40 mb-3" />
+             <h3 className="text-base font-sport font-black uppercase tracking-wider text-white">
+               Nenhum campeonato encontrado
+             </h3>
+             <p className="text-xs font-sans text-[#9AA7B8] mt-1.5 max-w-sm">
+               Tente ajustar os filtros ou crie um novo torneio para inaugurar a temporada oficial.
+             </p>
           </div>
         ) : (
           <>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6 mb-8">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5 mb-8">
               {visibleItems.map((c, i) => (
                 <ChampionshipCard key={c.id} campeonato={c} index={i} />
               ))}
             </div>
             {visibleItems.length < filtered.length && (
               <div className="flex justify-center mb-12">
-                 <button onClick={() => setPage(p => p + 1)} className="px-6 py-3 rounded-full bg-cyan-600/10 text-cyan-400 font-bold border border-cyan-500/20 hover:bg-cyan-600/20 transition-colors">
-                    Carregar Mais...
+                 <button
+                   onClick={() => setPage(p => p + 1)}
+                   className="px-6 py-2.5 rounded-xl bg-[#1C2635] text-[#A3FF12] font-sport font-black uppercase tracking-wider text-xs border border-[#273244] hover:border-[#A3FF12]/40 hover:bg-[#1C2635]/80 transition-all shadow-md"
+                 >
+                    Carregar Mais Campeonatos...
                  </button>
               </div>
             )}

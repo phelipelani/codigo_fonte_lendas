@@ -4,19 +4,31 @@ import { AxiosError } from 'axios';
 import { toast } from 'sonner';
 import api from '@/api';
 import { getApiErrorMessage } from '@/utils/errorHandling';
+import { Jogador } from '@/@types';
+import { JogadorComMarcacoes } from '../utils/sorteioAutomatico';
 
 // 1. Define o tipo de Time que o formulário manual vai gerar
 export type TimeManual = {
   nome: string;
-  jogadores: Jogador[];
-  pontuacaoTotal: number;
+  jogadores: JogadorComMarcacoes[];
+  pontuacaoTotal?: number;
+  somaOverall?: number;
+  mediaOverall?: number;
+  qtdCraques?: number;
+  qtdPesDeRato?: number;
 };
 
-// 2. Define o payload que a API espera (baseado em rodadaRoutes.js)
-type SaveTimesPayload = {
+// 2. Define o payload que a API espera
+export type SaveTimesPayload = {
   times: {
     nome: string;
-    jogadores: { id: number }[];
+    jogadores: {
+      id: number;
+      is_craque?: boolean;
+      is_pe_de_rato?: boolean;
+      overall?: number;
+      overall_snapshot?: number;
+    }[];
   }[];
 };
 
@@ -44,13 +56,11 @@ export const useSaveTimes = (rodadaId: number) => {
       // Invalida o cache de 'timesSorteados' (para o Step 4)
       queryClient.invalidateQueries({ queryKey: ['timesSorteados', rodadaId] });
       queryClient.invalidateQueries({ queryKey: ['rodadas', rodadaId, 'times'] });
-      toast.success(data.message || 'Times salvos com sucesso!');
+      queryClient.invalidateQueries({ queryKey: ['rodadaJogadores', rodadaId] });
+      toast.success(data.message || 'Times e marcações salvos com sucesso!');
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error, 'Erro ao salvar os times.'));
     },
   });
 };
-
-// Importação que faltava (global)
-import { Jogador } from '@/@types';

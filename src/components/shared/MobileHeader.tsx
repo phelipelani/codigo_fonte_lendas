@@ -19,23 +19,23 @@ const MobileHeader = React.memo(function MobileHeader() {
       className={cn(
         'fixed top-0 left-0 right-0 z-[1055] lg:hidden',
         'flex items-center justify-between h-14 px-4',
-        'bg-[#0a1628]/90 backdrop-blur-xl border-b border-white/[0.06]',
+        'bg-[#080B12]/95 backdrop-blur-xl border-b border-brandBorder',
       )}
     >
       {/* Logo + Menu */}
       <div className="flex items-center gap-2">
         <button
           onClick={() => setSidebarOpen(true)}
-          className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] active:scale-90 transition-transform"
+          className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#111722] border border-brandBorder active:scale-90 transition-transform text-textPrimary"
           aria-label="Menu"
         >
-          <Menu size={16} className="text-cyan-300" />
+          <Menu size={16} className="text-[#F4F6FA]" />
         </button>
 
         <Link to="/" className="flex items-center gap-2">
-          <img src={logoLendas} alt="FutLendas" className="h-7 w-auto" />
-          <span className="text-sm font-black bg-gradient-to-r from-cyan-300 to-teal-300 bg-clip-text text-transparent">
-            FutLendas
+          <img src={logoLendas} alt="FutLendas" className="h-7 w-auto drop-shadow-md" />
+          <span className="text-base font-black font-sport uppercase tracking-wider text-[#F4F6FA]">
+            Fut<span className="text-[#FF087F]">Lendas</span>
           </span>
         </Link>
       </div>
@@ -45,15 +45,15 @@ const MobileHeader = React.memo(function MobileHeader() {
         {/* Notificações */}
         <NotificacoesSino />
 
-        {/* Avatar do perfil */}
-        <Link to="/perfil">
+        {/* Avatar do Vestiário */}
+        <Link to="/vestiario" title="Meu Vestiário">
           <motion.div
             whileTap={{ scale: 0.9 }}
-            className="relative flex items-center justify-center w-8 h-8 rounded-lg border border-cyan-500/20 bg-[#0d1f35] text-cyan-300"
+            className="relative flex items-center justify-center w-8 h-8 rounded-lg border border-brandBorder bg-[#111722] text-[#F4F6FA]"
           >
             <User size={14} />
             {user?.role === 'admin' && (
-              <div className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[#0a1628] bg-gradient-to-br from-yellow-400 to-yellow-600">
+              <div className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[#080B12] bg-gradient-to-br from-yellow-400 to-amber-600">
                 <Crown size={7} className="text-white" fill="currentColor" />
               </div>
             )}

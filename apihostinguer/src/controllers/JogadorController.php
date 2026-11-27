@@ -386,10 +386,10 @@ class JogadorController
             array_map(fn($p) => ['tipo_premio' => $p['tipo_premio'], 'origem' => 'rodada'], $premiosRodada)
         );
 
-        // MVPs semanais (rodada)
-        $mvpsSemanais = count(array_filter($premiosRodada, fn($p) => $p['tipo_premio'] === 'mvp'));
+        // MVPs semanais (rodada) — reconhece 'mvp' e 'mvp_rodada' sem duplicidade
+        $mvpsSemanais = count(array_filter($premiosRodada, fn($p) => in_array($p['tipo_premio'], ['mvp', 'mvp_rodada'], true)));
 
-        // Melhor dupla (parceiro com mais gols juntos)
+        // Melhor dupla legada (mantida para compatibilidade)
         $melhorDupla = $this->db->fetchOne("
             SELECT j2.nome, COUNT(*) AS total
             FROM campeonato_estatisticas_partida ep1
@@ -404,6 +404,207 @@ class JogadorController
             ORDER BY total DESC
             LIMIT 1
         ", [$id]);
+
+        // ── HISTÓRICO OFICIAL DE PARCERIAS DO VESTIÁRIO ──
+        // 1. Partidas, Gols, Vitórias, Empates e Derrotas compartilhadas na mesma equipe
+        $parceirosStats = $this->db->fetchAll("
+            SELECT 
+                j2.id, j2.nome, j2.foto_url,
+                COUNT(DISTINCT ep1.partida_id) AS partidas_juntos,
+                SUM(ep1.gols + ep2.gols) AS gols_juntos,
+                SUM(CASE WHEN (ep1.time_id = cp.timeA_id AND cp.placar_timeA > cp.placar_timeB) 
+                           OR (ep1.time_id = cp.timeB_id AND cp.placar_timeB > cp.placar_timeA) 
+                         THEN 1 ELSE 0 END) AS vitorias_juntos,
+                SUM(CASE WHEN cp.placar_timeA = cp.placar_timeB THEN 1 ELSE 0 END) AS empates_juntos,
+                SUM(CASE WHEN (ep1.time_id = cp.timeA_id AND cp.placar_timeA < cp.placar_timeB) 
+                           OR (ep1.time_id = cp.timeB_id AND cp.placar_timeB < cp.placar_timeA) 
+                         THEN 1 ELSE 0 END) AS derrotas_juntos
+            FROM campeonato_estatisticas_partida ep1
+            JOIN campeonato_estatisticas_partida ep2 
+                ON ep2.partida_id = ep1.partida_id 
+               AND ep2.time_id = ep1.time_id 
+               AND ep2.jogador_id <> ep1.jogador_id
+            JOIN campeonato_partidas cp ON cp.id = ep1.partida_id AND cp.status = 'finalizada'
+            JOIN jogadores j2 ON j2.id = ep2.jogador_id
+            WHERE ep1.jogador_id = ?
+            GROUP BY j2.id, j2.nome, j2.foto_url
+        ", [$id]);
+
+        // 2. Assistências registradas entre si (A para B + B para A)
+        $assistsStats = $this->db->fetchAll("
+            SELECT 
+                j2.id, j2.nome, j2.foto_url,
+                COUNT(*) AS total_assists
+            FROM campeonato_eventos_partida ev
+            JOIN campeonato_partidas cp ON cp.id = ev.partida_id AND cp.status = 'finalizada'
+            JOIN jogadores j2 ON j2.id = (CASE WHEN ev.jogador_id = ? THEN ev.assist_por_jogador_id ELSE ev.jogador_id END)
+            WHERE ev.tipo = 'gol'
+              AND ev.assist_por_jogador_id IS NOT NULL
+              AND (
+                  (ev.jogador_id = ? AND ev.assist_por_jogador_id <> ?)
+                  OR
+                  (ev.assist_por_jogador_id = ? AND ev.jogador_id <> ?)
+              )
+            GROUP BY j2.id, j2.nome, j2.foto_url
+            HAVING total_assists > 0
+            ORDER BY total_assists DESC, j2.nome ASC
+        ", [$id, $id, $id, $id, $id]);
+
+        $extractLeader = function(array $list, string $key, string $tieKey = 'partidas_juntos') {
+            $filtered = array_filter($list, fn($item) => (int)($item[$key] ?? 0) > 0);
+            if (empty($filtered)) return null;
+
+            $maxVal = max(array_map(fn($item) => (int)$item[$key], $filtered));
+            $tied = array_values(array_filter($filtered, fn($item) => (int)$item[$key] === $maxVal));
+
+            usort($tied, function($a, $b) use ($tieKey) {
+                $tieDiff = (int)($b[$tieKey] ?? 0) <=> (int)($a[$tieKey] ?? 0);
+                if ($tieDiff !== 0) return $tieDiff;
+                return strcmp($a['nome'] ?? '', $b['nome'] ?? '');
+            });
+
+            $leader = $tied[0];
+            return [
+                'id'        => (int)$leader['id'],
+                'nome'      => $leader['nome'],
+                'foto_url'  => $leader['foto_url'],
+                'valor'     => (int)$maxVal,
+                'empatados' => count($tied) > 1 ? array_map(fn($p) => [
+                    'id'       => (int)$p['id'],
+                    'nome'     => $p['nome'],
+                    'foto_url' => $p['foto_url'],
+                    'partidas' => (int)($p['partidas_juntos'] ?? 0),
+                ], $tied) : null,
+            ];
+        };
+
+        $partidasMap = [];
+        foreach ($parceirosStats as $ps) {
+            $partidasMap[$ps['id']] = (int)$ps['partidas_juntos'];
+        }
+
+        $extractAssistsLeader = function(array $list) use ($partidasMap) {
+            $filtered = array_filter($list, fn($item) => (int)($item['total_assists'] ?? 0) > 0);
+            if (empty($filtered)) return null;
+
+            $maxVal = max(array_map(fn($item) => (int)$item['total_assists'], $filtered));
+            $tied = array_values(array_filter($filtered, fn($item) => (int)$item['total_assists'] === $maxVal));
+
+            usort($tied, function($a, $b) use ($partidasMap) {
+                $pA = $partidasMap[$a['id']] ?? 0;
+                $pB = $partidasMap[$b['id']] ?? 0;
+                $tieDiff = $pB <=> $pA;
+                if ($tieDiff !== 0) return $tieDiff;
+                return strcmp($a['nome'] ?? '', $b['nome'] ?? '');
+            });
+
+            $leader = $tied[0];
+            return [
+                'id'        => (int)$leader['id'],
+                'nome'      => $leader['nome'],
+                'foto_url'  => $leader['foto_url'],
+                'valor'     => (int)$maxVal,
+                'empatados' => count($tied) > 1 ? array_map(fn($p) => [
+                    'id'       => (int)$p['id'],
+                    'nome'     => $p['nome'],
+                    'foto_url' => $p['foto_url'],
+                ], $tied) : null,
+            ];
+        };
+
+        $parcerias = [
+            'mais_gols'      => $extractLeader($parceirosStats, 'gols_juntos'),
+            'mais_vitorias'  => $extractLeader($parceirosStats, 'vitorias_juntos'),
+            'mais_assists'   => $extractAssistsLeader($assistsStats),
+            'mais_derrotas'  => $extractLeader($parceirosStats, 'derrotas_juntos'),
+            'mais_empates'   => $extractLeader($parceirosStats, 'empates_juntos'),
+            'mais_partidas'  => $extractLeader($parceirosStats, 'partidas_juntos'),
+        ];
+
+        // Últimas 5 partidas disputadas pelo atleta com resultado e placar
+        $ultimasPartidasRaw = $this->db->fetchAll("
+            SELECT 
+                cp.id AS partida_id,
+                cp.rodada_id,
+                cr.data,
+                ep.time_id AS time_jogador_id,
+                tj.nome AS time_jogador_nome,
+                CASE 
+                    WHEN ep.time_id = cp.timeA_id THEN cp.timeB_id 
+                    ELSE cp.timeA_id 
+                END AS time_adversario_id,
+                CASE 
+                    WHEN ep.time_id = cp.timeA_id THEN tB.nome 
+                    ELSE tA.nome 
+                END AS time_adversario_nome,
+                CASE 
+                    WHEN ep.time_id = cp.timeA_id THEN cp.placar_timeA 
+                    ELSE cp.placar_timeB 
+                END AS placar_time,
+                CASE 
+                    WHEN ep.time_id = cp.timeA_id THEN cp.placar_timeB 
+                    ELSE cp.placar_timeA 
+                END AS placar_adversario,
+                ep.gols AS gols_jogador,
+                ep.assistencias AS assistencias_jogador
+            FROM campeonato_estatisticas_partida ep
+            JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada'
+            JOIN rodadas cr ON cr.id = cp.rodada_id
+            JOIN times tj ON tj.id = ep.time_id
+            JOIN times tA ON tA.id = cp.timeA_id
+            JOIN times tB ON tB.id = cp.timeB_id
+            WHERE ep.jogador_id = ?
+            ORDER BY cr.data DESC, cp.id DESC
+            LIMIT 5
+        ", [$id]);
+
+        $ultimasPartidas = array_map(function($p) {
+            $placarTime = (int)$p['placar_time'];
+            $placarAdv = (int)$p['placar_adversario'];
+            $resultado = 'empate';
+            if ($placarTime > $placarAdv) {
+                $resultado = 'vitoria';
+            } elseif ($placarTime < $placarAdv) {
+                $resultado = 'derrota';
+            }
+
+            return [
+                'partida_id'            => (int)$p['partida_id'],
+                'data'                  => $p['data'],
+                'time_jogador'          => $p['time_jogador_nome'],
+                'time_adversario'       => $p['time_adversario_nome'],
+                'placar_time'           => $placarTime,
+                'placar_adversario'     => $placarAdv,
+                'resultado'             => $resultado,
+                'gols_jogador'          => (int)$p['gols_jogador'],
+                'assistencias_jogador'  => (int)$p['assistencias_jogador'],
+            ];
+        }, $ultimasPartidasRaw);
+
+        // Configuração de personalização visual do Vestiário
+        $vestiarioConfigRaw = $this->db->fetchOne("
+            SELECT nome_exibicao, numero_camisa, brasao_id, moldura, fundo, 
+                   foto_scale, foto_offset_x, foto_offset_y, foto_fundo_removido, foto_recortada_url, atualizado_em
+            FROM jogador_vestiario_config
+            WHERE jogador_id = ?
+        ", [$id]);
+
+        $vestiarioConfig = [
+            'jogador_id'          => (int)$id,
+            'nome_exibicao'       => $vestiarioConfigRaw['nome_exibicao'] ?? null,
+            'numero_camisa'       => isset($vestiarioConfigRaw['numero_camisa']) && $vestiarioConfigRaw['numero_camisa'] !== null 
+                                      ? (int)$vestiarioConfigRaw['numero_camisa'] 
+                                      : null,
+            'brasao_id'           => $vestiarioConfigRaw['brasao_id'] ?? 'brasao_0',
+            'moldura'             => $vestiarioConfigRaw['moldura'] ?? 'original',
+            'fundo'               => $vestiarioConfigRaw['fundo'] ?? 'quadra_noturna',
+            'foto_scale'          => isset($vestiarioConfigRaw['foto_scale']) ? (float)$vestiarioConfigRaw['foto_scale'] : 1.0,
+            'foto_offset_x'        => isset($vestiarioConfigRaw['foto_offset_x']) ? (float)$vestiarioConfigRaw['foto_offset_x'] : 0.0,
+            'foto_offset_y'        => isset($vestiarioConfigRaw['foto_offset_y']) ? (float)$vestiarioConfigRaw['foto_offset_y'] : 0.0,
+            'foto_fundo_removido'  => !empty($vestiarioConfigRaw['foto_fundo_removido']),
+            'foto_recortada_url'   => $vestiarioConfigRaw['foto_recortada_url'] ?? null,
+            'atualizado_em'       => $vestiarioConfigRaw['atualizado_em'] ?? null,
+        ];
 
         // Stats para radar (médias por jogo)
         $jogos = max((int)($totais['jogos'] ?? 1), 1);
@@ -427,6 +628,9 @@ class JogadorController
             'foto_url'     => $jogador['foto_url'],
             'avatarUrl'    => $jogador['avatar_url'],
             'avatar_url'   => $jogador['avatar_url'],
+            'vestiario_config' => $vestiarioConfig,
+            'ultimas_partidas' => $ultimasPartidas,
+            'parcerias'        => $parcerias,
             'stats' => [
                 'totais'      => [
                     'jogos'        => (int)($totais['jogos'] ?? 0),
@@ -439,11 +643,137 @@ class JogadorController
                     'empates'  => (int)($desempenho['empates'] ?? 0),
                     'derrotas' => (int)($desempenho['derrotas'] ?? 0),
                 ],
-                'titulos'     => $titulos,
-                'premios'     => $todosPrems,
-                'mvpsSemanais'=> $mvpsSemanais,
-                'melhorDupla' => $melhorDupla,
-                'radar'       => $statsRadar,
+                'titulos'          => $titulos,
+                'premios'          => $todosPrems,
+                'mvpsSemanais'     => $mvpsSemanais,
+                'melhorDupla'      => $melhorDupla,
+                'parcerias'        => $parcerias,
+                'radar'            => $statsRadar,
+                'ultimas_partidas' => $ultimasPartidas,
+            ],
+        ], JSON_UNESCAPED_UNICODE);
+    }
+
+    // =========================================================
+    // PUT /jogadores/{id}/vestiario-config
+    // Persistência das preferências do jogador no backend
+    // =========================================================
+    public function updateVestiarioConfig(int $id): void
+    {
+        $jogador = $this->db->fetchOne("SELECT id, usuario_id, nivel FROM jogadores WHERE id = ?", [$id]);
+        if (!$jogador) {
+            throw new HttpError('Jogador não encontrado.', 404);
+        }
+
+        $authUser = $_REQUEST['authUser'] ?? null;
+        if ($authUser) {
+            $isAdmin = ($authUser['role'] ?? '') === 'admin';
+            $isOwner = isset($authUser['jogadorId']) && (int)$authUser['jogadorId'] === $id;
+            if (!$isAdmin && !$isOwner) {
+                throw new HttpError('Acesso não autorizado para alterar as preferências deste jogador.', 403);
+            }
+        }
+
+        $body = $this->getJsonInput();
+
+        // 1. Validação e autorização de Brasão por Nível Mínimo (11 Brasões Oficiais)
+        $brasoesNivelMinimo = [
+            'brasao_0'  => 1,  // Brasão Raiz (item 1, padrão gratuito)
+            'brasao_1'  => 2,  // Neon Cyber Stadium (item 2)
+            'brasao_2'  => 3,  // Olimpo dos Deuses (item 3)
+            'brasao_3'  => 4,  // Pôr do Sol Tropical (item 4)
+            'brasao_4'  => 5,  // Fúria Viking (item 5)
+            'brasao_5'  => 6,  // Esparta em Chamas (item 6)
+            'brasao_6'  => 7,  // Templo da Floresta (item 7)
+            'brasao_7'  => 8,  // Cosmos Infinito (item 8)
+            'brasao_8'  => 9,  // Grafite da Quebrada (item 9)
+            'brasao_9'  => 10, // Realeza Dourada (item 10)
+            'brasao_10' => 12, // Fogo & Gelo (item 11, Lendário)
+            // Compatibilidade com IDs legados
+            'brasao_padrao'   => 1,
+            'brasao_ouro'     => 5,
+            'brasao_elite'    => 10,
+            'brasao_lendario' => 12,
+        ];
+
+        $brasaoId = $body['brasao_id'] ?? 'brasao_0';
+        if (!array_key_exists($brasaoId, $brasoesNivelMinimo)) {
+            $brasaoId = 'brasao_0';
+        }
+
+        $nivelJogador = (int)($jogador['nivel'] ?? 1);
+        $nivelExigido = $brasoesNivelMinimo[$brasaoId];
+
+        if ($nivelJogador < $nivelExigido) {
+            throw new HttpError("Você precisa atingir o nível {$nivelExigido} para desbloquear este brasão. Seu nível atual é {$nivelJogador}.", 403);
+        }
+
+        $allowedFrames = ['original', 'neon_pink', 'neon_green', 'dark_elite', 'gold', 'classic'];
+        $allowedBackgrounds = ['quadra_noturna', 'neon_rua', 'dark_minimal', 'textura_urbana'];
+
+        $moldura = in_array($body['moldura'] ?? '', $allowedFrames, true) ? $body['moldura'] : 'original';
+        $fundo = in_array($body['fundo'] ?? '', $allowedBackgrounds, true) ? $body['fundo'] : 'quadra_noturna';
+
+        $nomeExibicao = isset($body['nome_exibicao']) && trim((string)$body['nome_exibicao']) !== ''
+            ? mb_substr(trim((string)$body['nome_exibicao']), 0, 30)
+            : null;
+
+        $numeroCamisa = isset($body['numero_camisa']) && is_numeric($body['numero_camisa'])
+            ? max(1, min(99, (int)$body['numero_camisa']))
+            : null;
+
+        // Parâmetros de enquadramento normalizados e recorte de fundo
+        $fotoScale = isset($body['foto_scale']) ? max(0.5, min(3.0, (float)$body['foto_scale'])) : 1.0;
+        $fotoOffsetX = isset($body['foto_offset_x']) ? (float)$body['foto_offset_x'] : 0.0;
+        $fotoOffsetY = isset($body['foto_offset_y']) ? (float)$body['foto_offset_y'] : 0.0;
+        $fotoFundoRemovido = !empty($body['foto_fundo_removido']) ? 1 : 0;
+        $fotoRecortadaUrl = !empty($body['foto_recortada_url']) ? trim((string)$body['foto_recortada_url']) : null;
+
+        // Atualização da foto principal do atleta, se informada
+        if (!empty($body['foto_url'])) {
+            $novaFoto = trim((string)$body['foto_url']);
+            $this->db->execute("UPDATE jogadores SET foto_url = ? WHERE id = ?", [$novaFoto, $id]);
+        }
+
+        $this->db->execute("
+            INSERT INTO jogador_vestiario_config (
+                jogador_id, nome_exibicao, numero_camisa, brasao_id, moldura, fundo,
+                foto_scale, foto_offset_x, foto_offset_y, foto_fundo_removido, foto_recortada_url
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                nome_exibicao       = VALUES(nome_exibicao),
+                numero_camisa       = VALUES(numero_camisa),
+                brasao_id           = VALUES(brasao_id),
+                moldura             = VALUES(moldura),
+                fundo               = VALUES(fundo),
+                foto_scale          = VALUES(foto_scale),
+                foto_offset_x       = VALUES(foto_offset_x),
+                foto_offset_y       = VALUES(foto_offset_y),
+                foto_fundo_removido = VALUES(foto_fundo_removido),
+                foto_recortada_url  = VALUES(foto_recortada_url),
+                atualizado_em       = NOW()
+        ", [
+            $id, $nomeExibicao, $numeroCamisa, $brasaoId, $moldura, $fundo,
+            $fotoScale, $fotoOffsetX, $fotoOffsetY, $fotoFundoRemovido, $fotoRecortadaUrl
+        ]);
+
+        http_response_code(200);
+        echo json_encode([
+            'success' => true,
+            'message' => 'Configurações do Vestiário atualizadas com sucesso.',
+            'vestiario_config' => [
+                'jogador_id'          => $id,
+                'nome_exibicao'       => $nomeExibicao,
+                'numero_camisa'       => $numeroCamisa,
+                'brasao_id'           => $brasaoId,
+                'moldura'             => $moldura,
+                'fundo'               => $fundo,
+                'foto_scale'          => $fotoScale,
+                'foto_offset_x'        => $fotoOffsetX,
+                'foto_offset_y'        => $fotoOffsetY,
+                'foto_fundo_removido'  => (bool)$fotoFundoRemovido,
+                'foto_recortada_url'   => $fotoRecortadaUrl,
             ],
         ], JSON_UNESCAPED_UNICODE);
     }

@@ -61,7 +61,7 @@ export const CupsHistory = memo(({ copas }: { copas: CopaItem[] }) => {
   const hasData = sortedCopas.length > 0;
 
   return (
-    <div className="w-full rounded-2xl border border-white/10 bg-[#0d1623] p-4 md:p-5 shadow-xl relative overflow-hidden flex flex-col justify-between">
+    <div className="w-full rounded-2xl border border-[#273244] bg-[#111722]/95 backdrop-blur-md p-4 md:p-5 shadow-xl relative overflow-hidden flex flex-col justify-between">
       {/* Background sutil */}
       <div className="absolute inset-0 bg-gradient-to-br from-purple-500/[0.03] to-transparent pointer-events-none" />
 
@@ -221,7 +221,7 @@ export const CupsHistory = memo(({ copas }: { copas: CopaItem[] }) => {
                   return (
                     <div
                       key={copa.id}
-                      className="p-4 rounded-xl bg-surfaceElevated/40 border border-white/5 space-y-3"
+                      className="p-4 rounded-xl bg-[#1C2635]/40 border border-white/5 space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <div>
