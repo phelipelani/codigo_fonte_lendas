@@ -28,6 +28,16 @@ const BottomNav = React.memo(function BottomNav() {
   const location = useLocation();
   const { isMoreMenuOpen, setMoreMenuOpen } = useAppStore();
 
+  // Oculta a barra inferior nas telas de partidas ao vivo para liberar espaço total no celular
+  const isLiveMatchRoute =
+    /^\/(rachoes|campeonatos)\/[^/]+\/(rodadas\/[^/]+\/)?partidas(\/|$)/.test(location.pathname) ||
+    /^\/ligas\/[^/]+\/rodadas\/[^/]+\/partidas(\/|$)/.test(location.pathname) ||
+    /^\/campeonatos\/[^/]+\/partida\/[^/]+(\/|$)/.test(location.pathname);
+
+  if (isLiveMatchRoute) {
+    return null;
+  }
+
   // Rotas fixas da barra
   const mainPaths = ['/', '/rachoes', '/campeonatos', '/financeiro'];
   const isOtherActive = !mainPaths.some((p) =>

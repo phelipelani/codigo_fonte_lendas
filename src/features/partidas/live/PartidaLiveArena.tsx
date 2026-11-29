@@ -258,34 +258,34 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
 
         {/* 3. CONTROLES DA PARTIDA (CONTEXTUAL: PARADA vs EM ANDAMENTO) */}
         {!isRunning ? (
-          <section className="space-y-3" aria-label="Controles pré-partida e pausa">
+          <section className="space-y-2.5" aria-label="Controles pré-partida e pausa">
             {/* Botão Principal INICIAR / RETOMAR em Magenta (#FF0B87) */}
             <Button
               type="button"
               disabled={isStarting}
               onClick={onPlayPause}
               data-testid="btn-iniciar-retomar"
-              className="w-full h-14 bg-[#FF0B87] hover:bg-[#E00674] text-white font-sport font-black uppercase tracking-wider text-base rounded-2xl shadow-lg shadow-[#FF0B87]/30 flex items-center justify-center gap-2.5"
+              className="w-full h-11 sm:h-12 bg-[#FF0B87] hover:bg-[#E00674] text-white font-sport font-black uppercase tracking-wider text-sm sm:text-base rounded-xl shadow-lg shadow-[#FF0B87]/30 flex items-center justify-center gap-2"
             >
               {isStarting ? (
-                <Loader2 size={20} className="animate-spin" />
+                <Loader2 size={18} className="animate-spin" />
               ) : (
-                <Play size={20} className="fill-current" />
+                <Play size={18} className="fill-current" />
               )}
               <span>{hasStarted ? 'RETOMAR' : 'INICIAR'}</span>
             </Button>
 
             {/* Botões de Substituição (somente quando cronômetro está parado) */}
             {allowSubstituicao && (
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2">
                 <Button
                   type="button"
                   disabled={!timeA}
                   onClick={() => setModalSubSide('A')}
                   data-testid="btn-substituicao-A"
-                  className="h-12 bg-[#1B2637] hover:bg-[#233147] border border-[#273244] text-white font-sport font-black uppercase tracking-wider text-xs rounded-xl flex items-center justify-center gap-1.5 px-2 disabled:opacity-40"
+                  className="h-10 bg-[#1B2637] hover:bg-[#233147] border border-[#273244] text-white font-sport font-black uppercase tracking-wider text-[11px] sm:text-xs rounded-xl flex items-center justify-center gap-1.5 px-2 disabled:opacity-40"
                 >
-                  <ArrowLeftRight size={15} className="text-[#FF0B87] shrink-0" />
+                  <ArrowLeftRight size={14} className="text-[#FF0B87] shrink-0" />
                   <span className="truncate">
                     {timeA ? `SUBST. ${timeA.nome}` : 'SUBSTITUIÇÕES'}
                   </span>
@@ -296,9 +296,9 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
                   disabled={!timeB}
                   onClick={() => setModalSubSide('B')}
                   data-testid="btn-substituicao-B"
-                  className="h-12 bg-[#1B2637] hover:bg-[#233147] border border-[#273244] text-white font-sport font-black uppercase tracking-wider text-xs rounded-xl flex items-center justify-center gap-1.5 px-2 disabled:opacity-40"
+                  className="h-10 bg-[#1B2637] hover:bg-[#233147] border border-[#273244] text-white font-sport font-black uppercase tracking-wider text-[11px] sm:text-xs rounded-xl flex items-center justify-center gap-1.5 px-2 disabled:opacity-40"
                 >
-                  <ArrowLeftRight size={15} className="text-[#FF0B87] shrink-0" />
+                  <ArrowLeftRight size={14} className="text-[#FF0B87] shrink-0" />
                   <span className="truncate">
                     {timeB ? `SUBST. ${timeB.nome}` : 'SUBSTITUIÇÕES'}
                   </span>
@@ -313,51 +313,51 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
                 disabled={isEncerrandoPartida}
                 onClick={() => setConfirmEndMatchOpen(true)}
                 data-testid="btn-encerrar-partida"
-                className="w-full h-12 bg-[#EF4148] hover:bg-[#DC2F36] text-white font-sport font-black uppercase tracking-wider text-sm rounded-xl shadow-md shadow-[#EF4148]/25 flex items-center justify-center gap-2"
+                className="w-full h-10 bg-[#EF4148] hover:bg-[#DC2F36] text-white font-sport font-black uppercase tracking-wider text-xs sm:text-sm rounded-xl shadow-md shadow-[#EF4148]/25 flex items-center justify-center gap-2"
               >
-                <Square size={15} className="fill-current" />
+                <Square size={14} className="fill-current" />
                 <span>ENCERRAR PARTIDA</span>
               </Button>
             )}
 
             {/* Comando independente de ENCERRAR RODADA (quando aplicável e sem partida aberta) */}
             {showEncerrarRodada && !hasStarted && onEncerrarRodada && (
-              <div className="pt-1 flex justify-center">
+              <div className="pt-0.5 flex justify-center">
                 <Button
                   type="button"
                   variant="ghost"
                   disabled={isEncerrandoRodada}
                   onClick={() => setConfirmEndRoundOpen(true)}
                   data-testid="btn-encerrar-rodada"
-                  className="h-10 px-4 text-[#9AA7B8] hover:text-white hover:bg-[#1B2637] font-sport font-bold uppercase tracking-wider text-xs rounded-xl flex items-center gap-2"
+                  className="h-9 px-4 text-[#9AA7B8] hover:text-white hover:bg-[#1B2637] font-sport font-bold uppercase tracking-wider text-xs rounded-xl flex items-center gap-2"
                 >
-                  <Flag size={14} />
+                  <Flag size={13} />
                   <span>{labelEncerrarRodada}</span>
                 </Button>
               </div>
             )}
           </section>
         ) : (
-          <section className="space-y-3" aria-label="Controles da partida em andamento">
+          <section className="space-y-2.5" aria-label="Controles da partida em andamento">
             {/* 1. PAUSAR — Vermelho (#EF4148) */}
             <Button
               type="button"
               onClick={onPlayPause}
               data-testid="btn-pausar"
-              className="w-full h-14 bg-[#EF4148] hover:bg-[#DC2F36] text-white font-sport font-black uppercase tracking-wider text-base rounded-2xl shadow-lg shadow-[#EF4148]/30 flex items-center justify-center gap-2.5"
+              className="w-full h-11 sm:h-12 bg-[#EF4148] hover:bg-[#DC2F36] text-white font-sport font-black uppercase tracking-wider text-sm sm:text-base rounded-xl shadow-lg shadow-[#EF4148]/30 flex items-center justify-center gap-2"
             >
-              <Pause size={20} className="fill-current" />
+              <Pause size={18} className="fill-current" />
               <span>PAUSAR</span>
             </Button>
 
             {/* 2 & 3. GOLS — EQUIPE ESQUERDA E EQUIPE DIREITA */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               <Button
                 type="button"
                 disabled={!timeA}
                 onClick={() => setModalGolSide('A')}
                 data-testid="btn-gol-A"
-                className="min-h-[56px] h-auto py-2.5 px-3 bg-[#FF0B87] hover:bg-[#E00674] text-white font-sport font-black uppercase tracking-wider text-xs sm:text-sm rounded-xl shadow-md shadow-[#FF0B87]/25 flex items-center justify-center gap-2 text-center whitespace-normal leading-tight"
+                className="min-h-[44px] h-auto py-2 px-2.5 bg-[#FF0B87] hover:bg-[#E00674] text-white font-sport font-black uppercase tracking-wider text-[11px] sm:text-xs rounded-xl shadow-md shadow-[#FF0B87]/25 flex items-center justify-center gap-1.5 text-center whitespace-normal leading-tight"
               >
                 <span aria-hidden="true">⚽</span>
                 <span className="line-clamp-2 break-words">
@@ -370,7 +370,7 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
                 disabled={!timeB}
                 onClick={() => setModalGolSide('B')}
                 data-testid="btn-gol-B"
-                className="min-h-[56px] h-auto py-2.5 px-3 bg-[#FF0B87] hover:bg-[#E00674] text-white font-sport font-black uppercase tracking-wider text-xs sm:text-sm rounded-xl shadow-md shadow-[#FF0B87]/25 flex items-center justify-center gap-2 text-center whitespace-normal leading-tight"
+                className="min-h-[44px] h-auto py-2 px-2.5 bg-[#FF0B87] hover:bg-[#E00674] text-white font-sport font-black uppercase tracking-wider text-[11px] sm:text-xs rounded-xl shadow-md shadow-[#FF0B87]/25 flex items-center justify-center gap-1.5 text-center whitespace-normal leading-tight"
               >
                 <span aria-hidden="true">⚽</span>
                 <span className="line-clamp-2 break-words">
@@ -380,15 +380,15 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
             </div>
 
             {/* 4 & 5. CARTÕES — EQUIPE ESQUERDA E EQUIPE DIREITA */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               <Button
                 type="button"
                 disabled={!timeA}
                 onClick={() => setModalCartaoSide('A')}
                 data-testid="btn-cartao-A"
-                className="min-h-[52px] h-auto py-2.5 px-3 bg-[#1B2637] hover:bg-[#233147] border border-[#273244] text-white font-sport font-black uppercase tracking-wider text-xs sm:text-sm rounded-xl flex items-center justify-center gap-2 text-center whitespace-normal leading-tight"
+                className="min-h-[42px] h-auto py-2 px-2.5 bg-[#1B2637] hover:bg-[#233147] border border-[#273244] text-white font-sport font-black uppercase tracking-wider text-[11px] sm:text-xs rounded-xl flex items-center justify-center gap-1.5 text-center whitespace-normal leading-tight"
               >
-                <span className="w-3 h-4 rounded-[2px] bg-[#FACC15] shrink-0" aria-hidden="true" />
+                <span className="w-2.5 h-3.5 rounded-[2px] bg-[#FACC15] shrink-0" aria-hidden="true" />
                 <span className="line-clamp-2 break-words">
                   CARTÃO {timeA?.nome || 'TIME A'}
                 </span>
@@ -399,9 +399,9 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
                 disabled={!timeB}
                 onClick={() => setModalCartaoSide('B')}
                 data-testid="btn-cartao-B"
-                className="min-h-[52px] h-auto py-2.5 px-3 bg-[#1B2637] hover:bg-[#233147] border border-[#273244] text-white font-sport font-black uppercase tracking-wider text-xs sm:text-sm rounded-xl flex items-center justify-center gap-2 text-center whitespace-normal leading-tight"
+                className="min-h-[42px] h-auto py-2 px-2.5 bg-[#1B2637] hover:bg-[#233147] border border-[#273244] text-white font-sport font-black uppercase tracking-wider text-[11px] sm:text-xs rounded-xl flex items-center justify-center gap-1.5 text-center whitespace-normal leading-tight"
               >
-                <span className="w-3 h-4 rounded-[2px] bg-[#FACC15] shrink-0" aria-hidden="true" />
+                <span className="w-2.5 h-3.5 rounded-[2px] bg-[#FACC15] shrink-0" aria-hidden="true" />
                 <span className="line-clamp-2 break-words">
                   CARTÃO {timeB?.nome || 'TIME B'}
                 </span>
