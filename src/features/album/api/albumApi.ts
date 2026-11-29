@@ -2,7 +2,7 @@
 //
 // Hooks React Query para o Album de Figurinhas.
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import api from '@/api';
 
@@ -39,6 +39,13 @@ export type Figurinha = {
   quantidade?: number;
   obtida?: boolean;
   repetida?: boolean;
+  ja_no_mural?: number;
+  excedente_disponivel?: number;
+  // Anexado em /album/colecionadores/:id:
+  disponibilizada?: boolean;
+  qtd_disponibilizada?: number;
+  troca_id?: number | null;
+  estado?: 'possui' | 'liberando' | 'falta';
   // Anexado ao abrir pacote:
   era_repetida?: boolean;
 };
@@ -276,6 +283,7 @@ export type TrocaMural = {
   ofertante_id: number;
   ofertante_nome: string;
   criado_em: string;
+  qtd_ofertada?: number;
   numero: number;
   nome: string;
   time: string | null;
@@ -284,6 +292,40 @@ export type TrocaMural = {
   imagem_url: string | null;
   ja_obtida: boolean;
   minha: boolean;
+};
+
+export type MuralFiltro = 'todas' | 'preciso' | 'minhas';
+
+export type MuralPaginatedResponse = {
+  ok: boolean;
+  trocas: TrocaMural[];
+  total: number;
+  page: number;
+  limit: number;
+  has_more: boolean;
+};
+
+export type ColecionadorMural = {
+  usuario_id: number;
+  nome: string;
+  foto_url: string | null;
+  total_figurinhas: number;
+  figurinhas_conquistadas: number;
+  percentual: number;
+  figurinhas_disponibilizadas: number;
+  unidades_disponibilizadas: number;
+};
+
+export type AlbumColecionadorResponse = {
+  ok: boolean;
+  colecionador: {
+    id: number;
+    nome: string;
+    foto_url: string | null;
+  };
+  paginas: Pagina[];
+  figurinhas: Figurinha[];
+  progresso: Progresso & { disponibilizadas: number };
 };
 
 export type OpcaoTroca = {
@@ -301,11 +343,53 @@ export const useMural = () =>
   useQuery<{ ok: boolean; trocas: TrocaMural[] }>({
     queryKey: ['album', 'mural'],
     queryFn: async () => (await api.get('/album/mural')).data,
-    // Atualiza automaticamente a cada 60s e ao voltar para a aba â€”
-    // garante que figurinhas jÃ¡ trocadas somem sem precisar recarregar a pÃ¡gina.
-    // 60s Ã© suficiente para o caso de uso e evita exceder o limite de conexÃµes do Hostinger.
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
+  });
+
+export const useMuralPaginado = (params: {
+  page: number;
+  limit?: number;
+  filtro: MuralFiltro;
+  busca: string;
+}) =>
+  useQuery<MuralPaginatedResponse>({
+    queryKey: ['album', 'mural', 'paginado', params.filtro, params.busca, params.page, params.limit ?? 24],
+    queryFn: async () =>
+      (
+        await api.get('/album/mural', {
+          params: {
+            paginated: 1,
+            page: params.page,
+            limit: params.limit ?? 24,
+            filtro: params.filtro,
+            busca: params.busca || undefined,
+          },
+        })
+      ).data,
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+
+export const useColecionadoresMural = (busca: string, enabled = true) =>
+  useQuery<{ ok: boolean; colecionadores: ColecionadorMural[] }>({
+    queryKey: ['album', 'colecionadores', busca],
+    queryFn: async () =>
+      (
+        await api.get('/album/mural/colecionadores', {
+          params: busca ? { busca } : undefined,
+        })
+      ).data,
+    enabled,
+    staleTime: 30_000,
+  });
+
+export const useAlbumColecionador = (usuarioId: number | null) =>
+  useQuery<AlbumColecionadorResponse>({
+    queryKey: ['album', 'colecionador', usuarioId],
+    queryFn: async () => (await api.get(`/album/colecionadores/${usuarioId}`)).data,
+    enabled: usuarioId != null && usuarioId > 0,
   });
 
 export const useDisponibilizarTroca = () => {
@@ -315,10 +399,33 @@ export const useDisponibilizarTroca = () => {
       (await api.post('/album/mural', { figurinha_id })).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['album', 'mural'] });
+      qc.invalidateQueries({ queryKey: ['album', 'meu'] });
+      qc.invalidateQueries({ queryKey: ['album', 'colecionadores'] });
       toast.success('Figurinha disponibilizada no mural!');
     },
     onError: (e: any) =>
       toast.error(e?.response?.data?.message ?? 'Erro ao disponibilizar figurinha'),
+  });
+};
+
+export const useDisponibilizarTodasTrocas = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      (await api.post('/album/mural/disponibilizar-todas')).data as {
+        ok: boolean;
+        unidades_liberadas: number;
+        modelos_afetados: number;
+        message: string;
+      },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ['album', 'mural'] });
+      qc.invalidateQueries({ queryKey: ['album', 'meu'] });
+      qc.invalidateQueries({ queryKey: ['album', 'colecionadores'] });
+      toast.success(data?.message ?? 'Figurinhas repetidas disponibilizadas!');
+    },
+    onError: (e: any) =>
+      toast.error(e?.response?.data?.message ?? 'Erro ao disponibilizar figurinhas em lote'),
   });
 };
 
@@ -327,8 +434,7 @@ export const useRetirarTroca = () => {
   return useMutation({
     mutationFn: async (id: number) =>
       (await api.delete(`/album/mural/${id}`)).data,
-    onSuccess: (data, variables) => {
-      // Optimistic update: remove a oferta do cache local imediatamente
+    onSuccess: (_data, variables) => {
       qc.setQueryData<{ ok: boolean; trocas: TrocaMural[] }>(['album', 'mural'], (old) => {
         if (!old) return old;
         return {
@@ -337,6 +443,8 @@ export const useRetirarTroca = () => {
         };
       });
       qc.invalidateQueries({ queryKey: ['album', 'mural'] });
+      qc.invalidateQueries({ queryKey: ['album', 'meu'] });
+      qc.invalidateQueries({ queryKey: ['album', 'colecionadores'] });
       toast.success('Oferta retirada do mural.');
     },
     onError: (e: any) =>

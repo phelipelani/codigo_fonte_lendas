@@ -491,7 +491,7 @@ class CampeonatoController
             $isGol   = (int)$j['is_goleiro'] > 0;
 
             if ($isGol || $isRec) {
-                $pts = Pontos::calcularJogadorRecuado($cs, $v, $e, $d);
+                $pts = Pontos::calcularJogadorRecuado($cs, $v, $e, $d, 0, $gols, $assists);
             } else {
                 $pts = Pontos::calcularJogadorLinha($gols, $assists, 0, $v, $e, $d);
             }

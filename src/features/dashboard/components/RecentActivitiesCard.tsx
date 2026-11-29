@@ -1,4 +1,4 @@
-// Arquivo: src/features/dashboard/components/RecentActivitiesCard.tsx
+import { formatDate } from '@/lib/utils';
 // Feed cronológico de atividades e eventos recentes do ecossistema FutLendas
 import React, { memo } from 'react';
 import { motion } from 'framer-motion';
@@ -56,7 +56,7 @@ export const RecentActivitiesCard = memo(function RecentActivitiesCard({
       title: `${p1.timeA?.nome || 'Time A'} ${p1.placarA} x ${p1.placarB} ${p1.timeB?.nome || 'Time B'}`,
       description: `Partida finalizada pela rodada de ${ultimaRodada.campeonato_nome || 'campeonato'}`,
       tag: 'Partida',
-      time: ultimaRodada.data ? new Date(ultimaRodada.data).toLocaleDateString('pt-BR') : 'Recente',
+      time: ultimaRodada.data ? formatDate(ultimaRodada.data) : 'Recente',
       icon: <Shield size={14} className="text-[#38BDF8]" />,
       color: '#38BDF8',
     });
@@ -69,7 +69,7 @@ export const RecentActivitiesCard = memo(function RecentActivitiesCard({
         title: `${p2.timeA?.nome || 'Time A'} ${p2.placarA} x ${p2.placarB} ${p2.timeB?.nome || 'Time B'}`,
         description: 'Confronto finalizado com súmula oficial registrada',
         tag: 'Partida',
-        time: ultimaRodada.data ? new Date(ultimaRodada.data).toLocaleDateString('pt-BR') : 'Recente',
+        time: ultimaRodada.data ? formatDate(ultimaRodada.data) : 'Recente',
         icon: <Shield size={14} className="text-[#38BDF8]" />,
         color: '#38BDF8',
       });

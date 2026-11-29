@@ -17,12 +17,40 @@ export function BetsAdminPage() {
   
   // Drag & Drop State
 
+  const { data: campeonatosLista } = useQuery({
+    queryKey: ['admin_bets_campeonatos'],
+    queryFn: async () => (await api.get('/campeonatos')).data,
+  });
+
+  const activeCampId = React.useMemo(() => {
+    if (!Array.isArray(campeonatosLista) || campeonatosLista.length === 0) return 62;
+    const ativo = campeonatosLista.find((c: any) => c.status === 'em_andamento');
+    return ativo ? Number(ativo.id) : Number(campeonatosLista[0].id);
+  }, [campeonatosLista]);
+
   const { data: rodadasCampeonato } = useQuery({
-    queryKey: ['admin_rodadas_campeonato', 46],
+    queryKey: ['admin_rodadas_campeonato', activeCampId],
     queryFn: async () => {
-       const res = await api.get('/rodadas/campeonato/46');
+       const res = await api.get(`/rodadas/campeonato/${activeCampId}`);
        return res.data;
-    }
+    },
+    enabled: !!activeCampId,
+  });
+
+  const gerarAutomaticoMutation = useMutation({
+    mutationFn: async () =>
+      betsApi.adminGerarMercadosAutomaticos(
+        activeCampId,
+        selectedRodadaId ? Number(selectedRodadaId) : undefined
+      ),
+    onSuccess: (data) => {
+      toast.success(data.message || 'Mercados gerados automaticamente!');
+      queryClient.invalidateQueries({ queryKey: ['bets_mercados'] });
+      queryClient.invalidateQueries({ queryKey: ['admin_mercados'] });
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.error || 'Erro ao gerar mercados automaticamente');
+    },
   });
 
   const [selectedRodadaId, setSelectedRodadaId] = useState<number | ''>('');
@@ -296,19 +324,26 @@ export function BetsAdminPage() {
       <div className="bg-zinc-900 rounded-xl border border-zinc-800 p-6 mb-8 flex flex-col md:flex-row items-center gap-4">
         <div>
           <h2 className="text-white font-bold text-lg">⚙️ Configuração de Rodada</h2>
-          <p className="text-sm text-zinc-400">Selecione a qual rodada os novos mercados criados pertencerão.</p>
+          <p className="text-sm text-zinc-400">Novas rodadas já geram mercados automaticamente. Você também pode gerar manualmente abaixo:</p>
         </div>
         <div className="flex-1"></div>
         <select 
           className="bg-zinc-800 border border-zinc-700 text-white p-2 rounded"
           value={selectedRodadaId}
-          onChange={(e) => setSelectedRodadaId(Number(e.target.value))}
+          onChange={(e) => setSelectedRodadaId(e.target.value ? Number(e.target.value) : '')}
         >
           <option value="">Automático (Rodada Aberta Mais Antiga)</option>
           {rodadasCampeonato?.map((r: any) => (
             <option key={r.id} value={r.id}>Rodada {r.id} - {r.data} ({r.status})</option>
           ))}
         </select>
+        <button
+          onClick={() => gerarAutomaticoMutation.mutate()}
+          disabled={gerarAutomaticoMutation.isPending}
+          className="bg-[#FF087F] hover:bg-[#e0066f] text-white font-bold px-4 py-2 rounded transition disabled:opacity-50 whitespace-nowrap"
+        >
+          {gerarAutomaticoMutation.isPending ? 'Gerando...' : '⚡ Gerar Mercados Automaticamente'}
+        </button>
       </div>
 
       {/* CRIAR DESAFIO / BOLÃO DE POTE (PARI-MUTUEL) */}

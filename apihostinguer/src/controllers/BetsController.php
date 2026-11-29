@@ -1543,4 +1543,166 @@ class BetsController {
             echo json_encode(["error" => "Falha ao apurar mercado de pote", "details" => $e->getMessage()]);
         }
     }
+
+    /**
+     * Gera automaticamente mercados de Gols, Vitórias (por time) e Gols Sofridos (por goleiro)
+     * com odds matemáticas (Poisson) para uma rodada de campeonato, sem duplicar mercados existentes.
+     */
+    public function gerarMercadosAutomaticosRodada(int $campeonatoId, int $rodadaId): int
+    {
+        $criados = 0;
+
+        // Helper para inserir mercado + 5 linhas Poisson se ainda não existir
+        $criarSeNaoExistir = function (string $categoria, int $alvoId, string $titulo, float $media) use ($campeonatoId, $rodadaId, &$criados) {
+            $chk = $this->pdo->prepare("
+                SELECT id FROM bets_mercados
+                WHERE rodada_id = ? AND regra_categoria = ? AND regra_alvo_id = ?
+                LIMIT 1
+            ");
+            $chk->execute([$rodadaId, $categoria, $alvoId]);
+            if ($chk->fetch()) {
+                return;
+            }
+
+            if ($media <= 0) {
+                $media = ($categoria === 'vitorias') ? 1.5 : 2.5;
+            }
+
+            $stmt = $this->pdo->prepare("
+                INSERT INTO bets_mercados (campeonato_id, rodada_id, titulo, regra_categoria, regra_alvo_id, created_at)
+                VALUES (?, ?, ?, ?, ?, NOW())
+            ");
+            $stmt->execute([$campeonatoId, $rodadaId, $titulo, $categoria, $alvoId]);
+            $mercadoId = $this->pdo->lastInsertId();
+
+            $baseLine = floor($media) + 0.5;
+            $linhas = [$baseLine - 2, $baseLine - 1, $baseLine, $baseLine + 1, $baseLine + 2];
+
+            foreach ($linhas as $linha) {
+                if ($linha <= 0.5) continue;
+                $k = ceil($linha);
+                $probOver = $this->poissonCumulativeGreater($media, $k);
+                $probUnder = 1 - $probOver;
+                $margin = 0.90;
+
+                $oddOver = $probOver > 0.05 ? (1 / $probOver) * $margin : 15.00;
+                $oddUnder = $probUnder > 0.05 ? (1 / $probUnder) * $margin : 15.00;
+                $oddOver = max(1.05, min(15.00, round($oddOver, 2)));
+                $oddUnder = max(1.05, min(15.00, round($oddUnder, 2)));
+
+                $this->pdo->prepare("INSERT INTO bets_opcoes (mercado_id, descricao, regra_condicao, regra_valor, odd) VALUES (?, ?, 'maior_que', ?, ?)")
+                    ->execute([$mercadoId, "Mais de $linha", $linha, $oddOver]);
+                $this->pdo->prepare("INSERT INTO bets_opcoes (mercado_id, descricao, regra_condicao, regra_valor, odd) VALUES (?, ?, 'menor_que', ?, ?)")
+                    ->execute([$mercadoId, "Menos de $linha", $linha, $oddUnder]);
+            }
+
+            $criados++;
+        };
+
+        // 1. Times inscritos no campeonato -> Gols Pró e Vitórias
+        $stmtTimes = $this->pdo->prepare("
+            SELECT
+                t.id,
+                t.nome,
+                COALESCE(SUM(CASE WHEN t.id = cp.timeA_id THEN cp.placar_timeA ELSE cp.placar_timeB END), 0) AS gols_pro,
+                COALESCE(SUM(CASE WHEN (t.id = cp.timeA_id AND cp.placar_timeA > cp.placar_timeB) OR (t.id = cp.timeB_id AND cp.placar_timeB > cp.placar_timeA) THEN 1 ELSE 0 END), 0) AS vitorias,
+                COUNT(DISTINCT cp.rodada_id) AS rodadas_jogadas
+            FROM times t
+            JOIN campeonato_times ct ON t.id = ct.time_id AND ct.campeonato_id = ?
+            LEFT JOIN campeonato_partidas cp ON (t.id = cp.timeA_id OR t.id = cp.timeB_id) AND cp.campeonato_id = ? AND cp.status = 'finalizada'
+            GROUP BY t.id, t.nome
+        ");
+        $stmtTimes->execute([$campeonatoId, $campeonatoId]);
+        $times = $stmtTimes->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($times as $t) {
+            $rodadas = (int)$t['rodadas_jogadas'] > 0 ? (int)$t['rodadas_jogadas'] : 1;
+            $mediaGols = (float)$t['gols_pro'] / $rodadas;
+            $mediaVit = (float)$t['vitorias'] / $rodadas;
+
+            $criarSeNaoExistir('gols_pro', (int)$t['id'], "Total de Gols - {$t['nome']}", $mediaGols);
+            $criarSeNaoExistir('vitorias', (int)$t['id'], "Vitórias - {$t['nome']}", $mediaVit);
+        }
+
+        // 2. Goleiros do campeonato (elenco ou atuaram como goleiro no campeonato) -> Gols Sofridos
+        $stmtGoleiros = $this->pdo->prepare("
+            SELECT DISTINCT j.id, j.nome
+            FROM jogadores j
+            LEFT JOIN campeonato_elencos ce ON ce.jogador_id = j.id AND ce.campeonato_id = ?
+            LEFT JOIN campeonato_partidas cp ON (cp.goleiro_timeA_id = j.id OR cp.goleiro_timeB_id = j.id) AND cp.campeonato_id = ?
+            WHERE LOWER(j.posicao) = 'goleiro'
+              AND (ce.id IS NOT NULL OR cp.id IS NOT NULL)
+        ");
+        $stmtGoleiros->execute([$campeonatoId, $campeonatoId]);
+        $goleiros = $stmtGoleiros->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($goleiros as $gk) {
+            $stmtStatsGk = $this->pdo->prepare("
+                SELECT
+                    COALESCE(SUM(CASE WHEN cp.goleiro_timeA_id = ? THEN cp.placar_timeB WHEN cp.goleiro_timeB_id = ? THEN cp.placar_timeA ELSE 0 END), 0) AS gols_sofridos,
+                    COUNT(DISTINCT cp.rodada_id) AS rodadas_jogadas
+                FROM campeonato_partidas cp
+                WHERE cp.campeonato_id = ? AND cp.status = 'finalizada'
+                  AND (cp.goleiro_timeA_id = ? OR cp.goleiro_timeB_id = ?)
+            ");
+            $stmtStatsGk->execute([$gk['id'], $gk['id'], $campeonatoId, $gk['id'], $gk['id']]);
+            $stGk = $stmtStatsGk->fetch(PDO::FETCH_ASSOC);
+            $rodadasGk = ($stGk && (int)$stGk['rodadas_jogadas'] > 0) ? (int)$stGk['rodadas_jogadas'] : 1;
+            $mediaSofridos = $stGk ? ((float)$stGk['gols_sofridos'] / $rodadasGk) : 4.5;
+
+            $criarSeNaoExistir('gols_sofridos', (int)$gk['id'], "Gols Sofridos - {$gk['nome']}", $mediaSofridos > 0 ? $mediaSofridos : 4.5);
+        }
+
+        return $criados;
+    }
+
+    public function adminGerarMercadosAutomaticos() {
+        $user = $_REQUEST['authUser'] ?? null;
+        if (!$user || ($user['role'] !== 'admin' && $user['role'] !== 'dono')) {
+            http_response_code(403);
+            echo json_encode(["error" => "Acesso negado."]);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true) ?? [];
+        $campeonatoId = !empty($input['campeonato_id']) ? (int)$input['campeonato_id'] : null;
+        $rodadaId = !empty($input['rodada_id']) ? (int)$input['rodada_id'] : null;
+
+        if (!$rodadaId) {
+            $stmtAtiva = $this->pdo->prepare("SELECT id, campeonato_id FROM rodadas WHERE status = 'aberta' AND campeonato_id IS NOT NULL ORDER BY data ASC, id DESC LIMIT 1");
+            $stmtAtiva->execute();
+            $rodadaAberta = $stmtAtiva->fetch(PDO::FETCH_ASSOC);
+            if ($rodadaAberta) {
+                $rodadaId = (int)$rodadaAberta['id'];
+                $campeonatoId = (int)$rodadaAberta['campeonato_id'];
+            }
+        } elseif (!$campeonatoId) {
+            $stmtRod = $this->pdo->prepare("SELECT campeonato_id FROM rodadas WHERE id = ? LIMIT 1");
+            $stmtRod->execute([$rodadaId]);
+            $r = $stmtRod->fetch(PDO::FETCH_ASSOC);
+            if ($r) $campeonatoId = (int)$r['campeonato_id'];
+        }
+
+        if (!$campeonatoId || !$rodadaId) {
+            http_response_code(400);
+            echo json_encode(["error" => "Nenhuma rodada aberta de campeonato encontrada para gerar mercados."]);
+            return;
+        }
+
+        try {
+            $criados = $this->gerarMercadosAutomaticosRodada($campeonatoId, $rodadaId);
+            echo json_encode([
+                "success" => true,
+                "criados" => $criados,
+                "campeonato_id" => $campeonatoId,
+                "rodada_id" => $rodadaId,
+                "message" => $criados > 0
+                    ? "$criados mercado(s) gerado(s) automaticamente com odds Poisson!"
+                    : "Todos os mercados desta rodada já estão criados."
+            ]);
+        } catch (Exception $e) {
+            http_response_code(500);
+            echo json_encode(["error" => "Falha ao gerar mercados automáticos", "details" => $e->getMessage()]);
+        }
+    }
 }

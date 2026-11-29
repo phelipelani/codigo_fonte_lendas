@@ -53,10 +53,16 @@ const NotifItem = memo(({
     onNavigate();
   }, [notif, onLer, onNavigate, navigate]);
 
-  const tempo = formatDistanceToNow(new Date(notif.criado_em + 'Z'), {
-    addSuffix: true,
-    locale: ptBR,
-  });
+  const tempo = (() => {
+    try {
+      const normalized = (notif.criado_em || '').replace(' ', 'T');
+      const d = new Date(normalized.endsWith('Z') ? normalized : `${normalized}Z`);
+      if (Number.isNaN(d.getTime())) return 'agora';
+      return formatDistanceToNow(d, { addSuffix: true, locale: ptBR });
+    } catch {
+      return 'agora';
+    }
+  })();
 
   return (
     <motion.button

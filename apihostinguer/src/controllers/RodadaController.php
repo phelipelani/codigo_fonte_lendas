@@ -197,6 +197,14 @@ class RodadaController
         $id = (int)$this->db->lastInsertId();
         $rodada = $this->getRodadaOr404($id);
 
+        // Gera automaticamente os mercados e odds do LendaBets para a nova rodada
+        try {
+            require_once __DIR__ . '/BetsController.php';
+            (new BetsController())->gerarMercadosAutomaticosRodada($campId, $id);
+        } catch (\Throwable $e) {
+            error_log("Auto-gerar LendaBets rodada {$id}: " . $e->getMessage());
+        }
+
         http_response_code(201);
         echo json_encode($this->formatRodada($rodada), JSON_UNESCAPED_UNICODE);
     }
@@ -287,15 +295,15 @@ class RodadaController
     // DELETAR RODADA (inclusive finalizadas)
     // DELETE /rodadas/:id
     // =========================================================
-    public function destroy(int $id): void
+    public function destroy(int $id, bool $apenasRachao = false): void
     {
         $rodada = $this->getRodadaOr404($id);
 
-        // PROTEÇÃO ABSOLUTA CONTRA EXCLUSÃO DE CAMPEONATOS OU LIGAS OFICIAIS
-        if (!empty($rodada['campeonato_id'])) {
+        // PROTEÇÃO ABSOLUTA CONTRA EXCLUSÃO DE CAMPEONATOS OU LIGAS OFICIAIS PELO MÓDULO DE RACHÕES
+        if ($apenasRachao && !empty($rodada['campeonato_id'])) {
             throw new HttpError('Operação bloqueada: Esta rodada pertence ao Campeonato #' . $rodada['campeonato_id'] . ' e não pode ser excluída pelo módulo de Rachões.', 403);
         }
-        if (!empty($rodada['liga_id']) && (int)$rodada['liga_id'] > 0) {
+        if ($apenasRachao && !empty($rodada['liga_id']) && (int)$rodada['liga_id'] > 0) {
             throw new HttpError('Operação bloqueada: Esta rodada pertence à Liga #' . $rodada['liga_id'] . ' e não pode ser excluída pelo módulo de Rachões.', 403);
         }
 
@@ -458,7 +466,7 @@ class RodadaController
             $isGol   = (int)$j['is_goleiro'] > 0;
 
             if ($isGol || $isRec) {
-                $pts = Pontos::calcularJogadorRecuado($cs, $v, $e, $d);
+                $pts = Pontos::calcularJogadorRecuado($cs, $v, $e, $d, 0, $gols, $assists);
             } else {
                 $pts = Pontos::calcularJogadorLinha($gols, $assists, 0, $v, $e, $d);
             }

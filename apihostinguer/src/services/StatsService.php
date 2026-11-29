@@ -641,7 +641,7 @@ class StatsService
             $cv        = (int)$row['cartoes_vermelhos'];
 
             if ($isRecuado || $isGoleiro) {
-                $ptsPerformance = Pontos::calcularJogadorRecuado($cs, $vitorias, $empates, $derrotas);
+                $ptsPerformance = Pontos::calcularJogadorRecuado($cs, $vitorias, $empates, $derrotas, 0, $gols, $assists);
             } else {
                 $ptsPerformance = Pontos::calcularJogadorLinha($gols, $assists, $cs, $vitorias, $empates, $derrotas);
             }

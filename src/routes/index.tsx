@@ -58,6 +58,7 @@ const RachaPage = lazyWithRetry(() => import("@/features/presenca/routes/RachaPa
 const AlbumPage = lazyWithRetry(() => import("@/features/album/routes/AlbumPage").then(m => ({ default: m.AlbumPage })));
 const AlbumAdminPage = lazyWithRetry(() => import("@/features/album/routes/AlbumAdminPage").then(m => ({ default: m.AlbumAdminPage })));
 const MuralPage = lazyWithRetry(() => import("@/features/album/routes/MuralPage").then(m => ({ default: m.MuralPage })));
+const AlbumColecionadorPage = lazyWithRetry(() => import("@/features/album/routes/AlbumColecionadorPage").then(m => ({ default: m.AlbumColecionadorPage })));
 const FinanceiroPage = lazyWithRetry(() => import("@/features/financeiro/routes/FinanceiroPage").then(m => ({ default: m.FinanceiroPage })));
 const BetsAdminPage = lazyWithRetry(() => import("@/features/bets/pages/BetsAdminPage").then(m => ({ default: m.BetsAdminPage })));
 
@@ -110,6 +111,7 @@ export const AppRoutes = () => {
           {/* Álbum de Figurinhas */}
           <Route path="/album" element={<AlbumPage />} />
           <Route path="/album/mural" element={<MuralPage />} />
+          <Route path="/album/colecionador/:usuarioId" element={<AlbumColecionadorPage />} />
 
           {/* Lendas Bets */}
           <Route path="/bets" element={<BetsPage />} />

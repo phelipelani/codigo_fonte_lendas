@@ -121,20 +121,24 @@ class Pontos
 
     /**
      * Jogador recuado (zagueiro/fixo).
-     * Pontua por coletivo + clean sheet, não por gols/assists.
+     * Pontua por coletivo + clean sheet + gols e assistências.
      */
     public static function calcularJogadorRecuado(
         int $cleanSheets,
         int $vitorias,
         int $empates,
         int $derrotas,
-        int $golsContra = 0
+        int $golsContra = 0,
+        int $gols = 0,
+        int $assistencias = 0
     ): float {
-        return ($cleanSheets * self::CLEAN_SHEET)
-             + ($vitorias    * self::VITORIAS)
-             + ($empates     * self::EMPATES)
-             + ($derrotas    * self::DERROTAS)
-             + ($golsContra  * self::GOL_CONTRA);
+        return ($cleanSheets  * self::CLEAN_SHEET)
+             + ($gols         * self::GOLS)
+             + ($assistencias * self::ASSISTENCIAS)
+             + ($vitorias     * self::VITORIAS)
+             + ($empates      * self::EMPATES)
+             + ($derrotas     * self::DERROTAS)
+             + ($golsContra   * self::GOL_CONTRA);
     }
 
     /**
@@ -420,6 +424,7 @@ class Pontos
                 (CASE WHEN ({$epAlias}.time_id={$cpAlias}.timeA_id AND {$cpAlias}.placar_timeB=0)
                         OR ({$epAlias}.time_id={$cpAlias}.timeB_id AND {$cpAlias}.placar_timeA=0)
                       THEN {$cs} ELSE 0 END)
+              + ({$epAlias}.gols * {$gols}) + ({$epAlias}.assistencias * {$assist})
               + (CASE WHEN ({$epAlias}.time_id={$cpAlias}.timeA_id AND {$cpAlias}.placar_timeA>{$cpAlias}.placar_timeB)
                         OR ({$epAlias}.time_id={$cpAlias}.timeB_id AND {$cpAlias}.placar_timeB>{$cpAlias}.placar_timeA)
                       THEN {$vit} ELSE 0 END)

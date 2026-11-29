@@ -80,6 +80,14 @@ export const betsApi = {
     const response = await api.post(`/bets/admin/apurar/${rodadaId}`);
     return response.data;
   },
+
+  adminGerarMercadosAutomaticos: async (campeonatoId?: number, rodadaId?: number) => {
+    const response = await api.post('/bets/admin/gerar-automatico', {
+      campeonato_id: campeonatoId,
+      rodada_id: rodadaId,
+    });
+    return response.data;
+  },
   
   adminCriarMercadoGols: async (campeonatoId: number, rodadaId: number, timeId: number, nomeTime: string) => {
     const response = await api.post('/bets/admin/criar-mercado', {

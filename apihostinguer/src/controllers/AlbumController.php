@@ -306,12 +306,29 @@ class AlbumController
             $inv[(int)$r['figurinha_id']] = (int)$r['quantidade'];
         }
 
-        // Anexa quantidade que o user tem em cada figurinha
+        // Ofertas ativas do usuario no mural: figurinha_id => quantidade no mural
+        $muralRows = $this->db->fetchAll(
+            "SELECT figurinha_id, COUNT(*) AS n
+             FROM album_trocas
+             WHERE ofertante_id = ? AND status = 'disponivel'
+             GROUP BY figurinha_id",
+            [$uid]
+        );
+        $muralMap = [];
+        foreach ($muralRows as $mr) {
+            $muralMap[(int)$mr['figurinha_id']] = (int)$mr['n'];
+        }
+
+        // Anexa quantidade que o user tem em cada figurinha e excedente disponível para mural
         foreach ($figs as &$f) {
-            $qtd = $inv[(int)$f['id']] ?? 0;
-            $f['quantidade']  = $qtd;
-            $f['obtida']      = $qtd > 0;
-            $f['repetida']    = $qtd > 1;
+            $fid = (int)$f['id'];
+            $qtd = $inv[$fid] ?? 0;
+            $jaNoMural = $muralMap[$fid] ?? 0;
+            $f['quantidade']           = $qtd;
+            $f['obtida']               = $qtd > 0;
+            $f['repetida']             = $qtd > 1;
+            $f['ja_no_mural']          = $jaNoMural;
+            $f['excedente_disponivel'] = max(0, ($qtd - 1) - $jaNoMural);
         }
         unset($f);
 
@@ -706,18 +723,65 @@ class AlbumController
     {
         $uid = $this->authUserId();
 
-        $rows = $this->db->fetchAll(
-            "SELECT MIN(t.id) as id, t.figurinha_id, t.ofertante_id, MIN(t.criado_em) as criado_em,
-                    f.numero, f.nome, f.time, f.categoria, f.raridade, f.imagem_url,
-                    u.username AS ofertante_nome
-             FROM album_trocas t
-             JOIN album_figurinhas f ON f.id = t.figurinha_id
-             JOIN usuarios u ON u.id = t.ofertante_id
-             JOIN album_inventario i ON i.usuario_id = t.ofertante_id AND i.figurinha_id = t.figurinha_id
-             WHERE t.status = 'disponivel' AND i.quantidade >= 2
-             GROUP BY t.figurinha_id, t.ofertante_id, f.numero, f.nome, f.time, f.categoria, f.raridade, f.imagem_url, u.username
-             ORDER BY criado_em DESC"
-        );
+        $filtro    = $_GET['filtro'] ?? 'todas'; // todas | preciso | minhas
+        $busca     = trim((string)($_GET['busca'] ?? ''));
+        $paginated = isset($_GET['paginated']) && $_GET['paginated'] === '1';
+        $page      = max(1, (int)($_GET['page'] ?? 1));
+        $limit     = max(1, min(60, (int)($_GET['limit'] ?? 24)));
+
+        $where  = ["t.status = 'disponivel'", "i.quantidade >= 2", "f.ativa = 1"];
+        $params = [];
+
+        if ($filtro === 'minhas') {
+            $where[]  = 't.ofertante_id = ?';
+            $params[] = $uid;
+        } elseif ($filtro === 'preciso') {
+            $where[]  = 't.ofertante_id != ?';
+            $params[] = $uid;
+            $where[]  = 'NOT EXISTS (SELECT 1 FROM album_inventario ui WHERE ui.usuario_id = ? AND ui.figurinha_id = t.figurinha_id AND ui.quantidade > 0)';
+            $params[] = $uid;
+        }
+
+        if ($busca !== '') {
+            $like = '%' . mb_strtolower($busca, 'UTF-8') . '%';
+            $numBusca = ltrim($busca, '#');
+            if (ctype_digit($numBusca)) {
+                $where[]  = '(LOWER(f.nome) LIKE ? OR LOWER(u.username) LIKE ? OR f.numero = ?)';
+                $params[] = $like;
+                $params[] = $like;
+                $params[] = (int)$numBusca;
+            } else {
+                $where[]  = '(LOWER(f.nome) LIKE ? OR LOWER(u.username) LIKE ?)';
+                $params[] = $like;
+                $params[] = $like;
+            }
+        }
+
+        $whereSql = implode(' AND ', $where);
+
+        $baseSql = "
+            SELECT MIN(t.id) AS id, t.figurinha_id, t.ofertante_id, MIN(t.criado_em) AS criado_em,
+                   COUNT(t.id) AS qtd_ofertada,
+                   f.numero, f.nome, f.time, f.categoria, f.raridade, f.imagem_url,
+                   u.username AS ofertante_nome
+            FROM album_trocas t
+            JOIN album_figurinhas f ON f.id = t.figurinha_id
+            JOIN usuarios u ON u.id = t.ofertante_id
+            JOIN album_inventario i ON i.usuario_id = t.ofertante_id AND i.figurinha_id = t.figurinha_id
+            WHERE {$whereSql}
+            GROUP BY t.figurinha_id, t.ofertante_id, f.numero, f.nome, f.time, f.categoria, f.raridade, f.imagem_url, u.username
+            ORDER BY criado_em DESC
+        ";
+
+        $total = null;
+        if ($paginated) {
+            $countRow = $this->db->fetchOne("SELECT COUNT(*) AS n FROM ({$baseSql}) sub", $params);
+            $total = (int)($countRow['n'] ?? 0);
+            $offset = ($page - 1) * $limit;
+            $rows = $this->db->fetchAll("{$baseSql} LIMIT {$limit} OFFSET {$offset}", $params);
+        } else {
+            $rows = $this->db->fetchAll($baseSql, $params);
+        }
 
         $invRows = $this->db->fetchAll(
             'SELECT figurinha_id, quantidade FROM album_inventario WHERE usuario_id = ?',
@@ -729,12 +793,243 @@ class AlbumController
         }
 
         foreach ($rows as &$r) {
-            $r['ja_obtida'] = (($inv[(int)$r['figurinha_id']] ?? 0) > 0);
-            $r['minha']     = ((int)$r['ofertante_id'] === $uid);
+            $r['ja_obtida']    = (($inv[(int)$r['figurinha_id']] ?? 0) > 0);
+            $r['minha']        = ((int)$r['ofertante_id'] === $uid);
+            $r['qtd_ofertada'] = (int)($r['qtd_ofertada'] ?? 1);
         }
         unset($r);
 
+        if ($paginated) {
+            $this->ok([
+                'trocas'   => $rows,
+                'total'    => $total,
+                'page'     => $page,
+                'limit'    => $limit,
+                'has_more' => ($page * $limit) < $total,
+            ]);
+            return;
+        }
+
         $this->ok(['trocas' => $rows]);
+    }
+
+    /**
+     * GET /album/mural/colecionadores — lista colecionadores com ao menos 1 oferta ativa no mural.
+     */
+    public function listarColecionadoresMural(): void
+    {
+        $this->authUserId();
+        $busca = trim((string)($_GET['busca'] ?? ''));
+
+        $totalRow = $this->db->fetchOne('SELECT COUNT(*) AS n FROM album_figurinhas WHERE ativa = 1');
+        $totalCatalogo = (int)($totalRow['n'] ?? 0);
+
+        $whereBusca = '';
+        $params = [];
+        if ($busca !== '') {
+            $whereBusca = 'AND LOWER(u.username) LIKE ?';
+            $params[] = '%' . mb_strtolower($busca, 'UTF-8') . '%';
+        }
+
+        $rows = $this->db->fetchAll("
+            SELECT
+                u.id AS usuario_id,
+                u.username AS nome,
+                u.foto_url,
+                COUNT(DISTINCT t.figurinha_id) AS figurinhas_disponibilizadas,
+                COUNT(t.id) AS unidades_disponibilizadas,
+                (SELECT COUNT(DISTINCT ui.figurinha_id)
+                 FROM album_inventario ui
+                 JOIN album_figurinhas af ON af.id = ui.figurinha_id AND af.ativa = 1
+                 WHERE ui.usuario_id = u.id AND ui.quantidade > 0) AS figurinhas_conquistadas
+            FROM album_trocas t
+            JOIN usuarios u ON u.id = t.ofertante_id
+            JOIN album_figurinhas f ON f.id = t.figurinha_id AND f.ativa = 1
+            JOIN album_inventario i ON i.usuario_id = t.ofertante_id AND i.figurinha_id = t.figurinha_id AND i.quantidade >= 2
+            WHERE t.status = 'disponivel' {$whereBusca}
+            GROUP BY u.id, u.username, u.foto_url
+            ORDER BY figurinhas_disponibilizadas DESC, u.username ASC
+        ", $params);
+
+        foreach ($rows as &$r) {
+            $conq = (int)$r['figurinhas_conquistadas'];
+            $r['usuario_id']                  = (int)$r['usuario_id'];
+            $r['figurinhas_conquistadas']     = $conq;
+            $r['figurinhas_disponibilizadas'] = (int)$r['figurinhas_disponibilizadas'];
+            $r['unidades_disponibilizadas']   = (int)$r['unidades_disponibilizadas'];
+            $r['total_figurinhas']            = $totalCatalogo;
+            $r['percentual']                  = $totalCatalogo > 0 ? round($conq / $totalCatalogo * 100, 1) : 0;
+        }
+        unset($r);
+
+        $this->ok(['colecionadores' => $rows]);
+    }
+
+    /**
+     * GET /album/colecionadores/{id} — visualiza o álbum completo (somente leitura) de outro colecionador.
+     */
+    public function verAlbumColecionador(int $alvoId): void
+    {
+        $this->authUserId();
+
+        $colecionador = $this->db->fetchOne(
+            'SELECT id, username AS nome, foto_url FROM usuarios WHERE id = ? LIMIT 1',
+            [$alvoId]
+        );
+        if (!$colecionador) {
+            throw new HttpError('Colecionador não encontrado.', 404);
+        }
+
+        $paginas = $this->db->fetchAll(
+            'SELECT * FROM album_paginas WHERE ativa = 1 ORDER BY numero ASC'
+        );
+        foreach ($paginas as &$p) {
+            $p['meta_json'] = $p['meta_json'] ? json_decode($p['meta_json'], true) : null;
+        }
+        unset($p);
+
+        $figs = $this->db->fetchAll(
+            'SELECT * FROM album_figurinhas WHERE ativa = 1 ORDER BY numero ASC'
+        );
+
+        // Inventário do colecionador
+        $invRows = $this->db->fetchAll(
+            'SELECT figurinha_id, quantidade FROM album_inventario WHERE usuario_id = ?',
+            [$alvoId]
+        );
+        $inv = [];
+        foreach ($invRows as $r) {
+            $inv[(int)$r['figurinha_id']] = (int)$r['quantidade'];
+        }
+
+        // Ofertas ativas no mural do colecionador
+        $trocasRows = $this->db->fetchAll(
+            "SELECT figurinha_id, MIN(id) AS troca_id, COUNT(*) AS qtd
+             FROM album_trocas
+             WHERE ofertante_id = ? AND status = 'disponivel'
+             GROUP BY figurinha_id",
+            [$alvoId]
+        );
+        $trocasMap = [];
+        foreach ($trocasRows as $tr) {
+            $trocasMap[(int)$tr['figurinha_id']] = [
+                'troca_id' => (int)$tr['troca_id'],
+                'qtd'      => (int)$tr['qtd'],
+            ];
+        }
+
+        $disponibilizadasCount = 0;
+        foreach ($figs as &$f) {
+            $fid = (int)$f['id'];
+            $qtd = $inv[$fid] ?? 0;
+            $oferta = $trocasMap[$fid] ?? null;
+            $estaLiberando = ($oferta !== null && $qtd >= 2);
+
+            if ($estaLiberando) {
+                $disponibilizadasCount++;
+            }
+
+            $f['quantidade']        = $qtd;
+            $f['obtida']            = $qtd > 0;
+            $f['repetida']          = $qtd > 1;
+            $f['disponibilizada']   = $estaLiberando;
+            $f['qtd_disponibilizada'] = $estaLiberando ? $oferta['qtd'] : 0;
+            $f['troca_id']          = $estaLiberando ? $oferta['troca_id'] : null;
+            $f['estado']            = $estaLiberando ? 'liberando' : ($qtd > 0 ? 'possui' : 'falta');
+        }
+        unset($f);
+
+        $totalFigs = count($figs);
+        $obtidas   = count(array_filter($figs, fn($f) => $f['obtida']));
+
+        $this->ok([
+            'colecionador' => [
+                'id'       => (int)$colecionador['id'],
+                'nome'     => $colecionador['nome'],
+                'foto_url' => $colecionador['foto_url'],
+            ],
+            'paginas'    => $paginas,
+            'figurinhas' => $figs,
+            'progresso'  => [
+                'total'            => $totalFigs,
+                'obtidas'          => $obtidas,
+                'faltam'           => $totalFigs - $obtidas,
+                'percentual'       => $totalFigs > 0 ? round($obtidas / $totalFigs * 100, 1) : 0,
+                'disponibilizadas' => $disponibilizadasCount,
+            ],
+        ]);
+    }
+
+    /**
+     * POST /album/mural/disponibilizar-todas — disponibiliza em lote todas as unidades excedentes não ofertadas.
+     * Mantém sempre pelo menos 1 unidade de cada figurinha no álbum do usuário.
+     */
+    public function disponibilizarTodasTrocas(): void
+    {
+        $uid = $this->authUserId();
+        $pdo = $this->db->getConnection();
+        $pdo->beginTransaction();
+
+        try {
+            // Lock pessimista nas linhas do inventário do usuário com repetidas
+            $invRows = $this->db->fetchAll(
+                "SELECT i.figurinha_id, i.quantidade
+                 FROM album_inventario i
+                 JOIN album_figurinhas f ON f.id = i.figurinha_id AND f.ativa = 1
+                 WHERE i.usuario_id = ? AND i.quantidade >= 2
+                 FOR UPDATE",
+                [$uid]
+            );
+
+            $muralRows = $this->db->fetchAll(
+                "SELECT figurinha_id, COUNT(*) AS n
+                 FROM album_trocas
+                 WHERE ofertante_id = ? AND status = 'disponivel'
+                 GROUP BY figurinha_id
+                 FOR UPDATE",
+                [$uid]
+            );
+            $muralMap = [];
+            foreach ($muralRows as $mr) {
+                $muralMap[(int)$mr['figurinha_id']] = (int)$mr['n'];
+            }
+
+            $unidadesLiberadas = 0;
+            $modelosAfetados   = 0;
+
+            $stmtInsert = $pdo->prepare(
+                "INSERT INTO album_trocas (figurinha_id, ofertante_id, status) VALUES (?, ?, 'disponivel')"
+            );
+
+            foreach ($invRows as $row) {
+                $figId     = (int)$row['figurinha_id'];
+                $qtd       = (int)$row['quantidade'];
+                $jaNoMural = $muralMap[$figId] ?? 0;
+
+                // Regra: manter sempre ao menos 1 no álbum
+                $excedente = max(0, ($qtd - 1) - $jaNoMural);
+                if ($excedente <= 0) continue;
+
+                $modelosAfetados++;
+                for ($k = 0; $k < $excedente; $k++) {
+                    $stmtInsert->execute([$figId, $uid]);
+                    $unidadesLiberadas++;
+                }
+            }
+
+            $pdo->commit();
+
+            $this->ok([
+                'unidades_liberadas' => $unidadesLiberadas,
+                'modelos_afetados'   => $modelosAfetados,
+                'message'            => $unidadesLiberadas > 0
+                    ? "{$unidadesLiberadas} figurinha(s) de {$modelosAfetados} modelo(s) disponibilizadas no mural!"
+                    : 'Todas as suas figurinhas repetidas já estão disponibilizadas no mural.',
+            ]);
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
     }
 
     /**

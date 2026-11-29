@@ -17,6 +17,31 @@ type AuthState = {
  * Hook do Zustand para gerenciamento de estado de autenticação.
  * Persiste o token e o usuário no localStorage para manter a sessão ativa.
  */
+const memoryStorage: Record<string, string> = {};
+const safeLocalStorage = {
+  getItem: (name: string): string | null => {
+    try {
+      return window.localStorage.getItem(name);
+    } catch {
+      return memoryStorage[name] ?? null;
+    }
+  },
+  setItem: (name: string, value: string): void => {
+    try {
+      window.localStorage.setItem(name, value);
+    } catch {
+      memoryStorage[name] = value;
+    }
+  },
+  removeItem: (name: string): void => {
+    try {
+      window.localStorage.removeItem(name);
+    } catch {
+      delete memoryStorage[name];
+    }
+  },
+};
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -46,7 +71,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'futlendas-auth-storage',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
     }
   )
 );

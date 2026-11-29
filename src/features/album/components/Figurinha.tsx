@@ -46,7 +46,7 @@ const TAMANHO_CLASSES = {
   cell: 'w-full h-full text-[8px] sm:text-[9px] lg:text-[10px]',
 };
 
-export const Figurinha: React.FC<FigurinhaProps> = ({
+export const Figurinha: React.FC<FigurinhaProps> = React.memo(({
   figurinha,
   vazio,
   forcarObtida,
@@ -133,6 +133,13 @@ export const Figurinha: React.FC<FigurinhaProps> = ({
                 : 'Comum'}
           </span>
 
+          {/* Badge de Liberando (para álbum de colecionador / ofertas ativas) */}
+          {(figurinha.disponibilizada || figurinha.estado === 'liberando') && (
+            <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-500 to-orange-500 text-[#0a1628] text-[8px] sm:text-[9px] font-black uppercase tracking-wider shadow">
+              Liberando
+            </span>
+          )}
+
           {/* Badge de repetidas */}
           {quantidade > 1 && (
             <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-black flex items-center justify-center shadow">
@@ -149,4 +156,4 @@ export const Figurinha: React.FC<FigurinhaProps> = ({
       )}
     </button>
   );
-};
+});

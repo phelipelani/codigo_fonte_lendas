@@ -69,10 +69,14 @@ export function calcularJogadorRecuado(
   vitorias: number,
   empates: number,
   derrotas: number,
-  golsContra = 0
+  golsContra = 0,
+  gols = 0,
+  assistencias = 0
 ): number {
   return (
     cleanSheets * PONTOS.CLEAN_SHEET +
+    gols * PONTOS.GOLS +
+    assistencias * PONTOS.ASSISTENCIAS +
     vitorias * PONTOS.VITORIAS +
     empates * PONTOS.EMPATES +
     derrotas * PONTOS.DERROTAS +

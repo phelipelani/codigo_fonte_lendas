@@ -23,15 +23,17 @@ $allowedOrigins = array_filter(array_map('trim', explode(',',
     ($_ENV['FRONTEND_URL_EXTRA'] ?? '')
 )));
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-$isLocalhost = (bool)preg_match('#^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$#', $origin);
-if (in_array($origin, $allowedOrigins, true) || $isLocalhost) {
+$isAllowedDomain = (bool)preg_match('#^https?://([a-z0-9\-]+\.)*futlendas\.com\.br(:\d+)?$#i', $origin);
+$isLocalhost = (bool)preg_match('#^(https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?|capacitor://localhost|ionic://localhost)$#i', $origin);
+if (in_array($origin, $allowedOrigins, true) || $isAllowedDomain || $isLocalhost) {
     header("Access-Control-Allow-Origin: {$origin}");
 } elseif (empty($origin)) {
     // Requisição sem Origin (curl, Postman, server-side) — permite
     header('Access-Control-Allow-Origin: ' . ($allowedOrigins[0] ?? '*'));
 }
-header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, Accept, Origin, Cache-Control, Pragma, Expires');
+header('Access-Control-Max-Age: 86400');
 header('Vary: Origin');
 
 // Não força JSON em rotas OAuth ou Proxy de imagens
@@ -485,7 +487,7 @@ try {
     }
     if (preg_match('#^/rachoes/(\d+)$#', $path, $m) && $method === 'DELETE') {
         AuthMiddleware::isAdmin();
-        (new RodadaController())->destroy((int)$m[1]); exit;
+        (new RodadaController())->destroy((int)$m[1], true); exit;
     }
 
     // Criar rodada (admin)
@@ -1678,6 +1680,18 @@ try {
     }
 
     // --- Mural de trocas ---
+    if ($path === '/album/mural/colecionadores' && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new AlbumController())->listarColecionadoresMural(); exit;
+    }
+    if (preg_match('#^/album/colecionadores/(\d+)$#', $path, $m) && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new AlbumController())->verAlbumColecionador((int)$m[1]); exit;
+    }
+    if ($path === '/album/mural/disponibilizar-todas' && $method === 'POST') {
+        AuthMiddleware::handle();
+        (new AlbumController())->disponibilizarTodasTrocas(); exit;
+    }
     if ($path === '/album/mural' && $method === 'GET') {
         AuthMiddleware::handle();
         (new AlbumController())->listarMural(); exit;
@@ -2022,6 +2036,12 @@ try {
         exit;
     }
 
+    if ($path === '/bets/admin/apurar/' && false) {}
+    if (preg_match('#^/bets/admin/gerar-automatico$#', $path) && $method === 'POST') {
+        AuthMiddleware::isAdmin();
+        (new BetsController())->adminGerarMercadosAutomaticos();
+        exit;
+    }
     if (preg_match('#^/bets/admin/apurar/(\d+)$#', $path, $matches) && $method === 'POST') {
         AuthMiddleware::isAdmin();
         (new BetsController())->adminApurarRodada($matches[1]);

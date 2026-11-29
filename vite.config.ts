@@ -26,6 +26,7 @@ export default defineConfig({
   },
 
   build: {
+    target: ['es2020', 'safari14'],
     rollupOptions: {
       output: {
         // Separa libs externas em chunks estáveis (sem aliases @/)
