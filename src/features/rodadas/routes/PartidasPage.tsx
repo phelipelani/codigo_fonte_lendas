@@ -93,6 +93,7 @@ export const PartidasPage: React.FC = () => {
   const [placar2, setPlacar2] = useState(0);
   const [segundos, setSegundos] = useState(0);
   const [isRodando, setIsRodando] = useState(false);
+  const [isCancelandoPartida, setIsCancelandoPartida] = useState(false);
   const [eventos, setEventos] = useState<LiveEvent[]>([]);
   const [isFinalizandoPartida, setIsFinalizandoPartida] = useState(false);
   const [isFinalizandoRodada, setIsFinalizandoRodada] = useState(false);
@@ -203,10 +204,36 @@ export const PartidasPage: React.FC = () => {
     };
   };
 
+  const descartarPartidaAberta = async () => {
+    if (partidaId) {
+      await api.delete(`/partidas/${partidaId}`);
+      refetchPartidas();
+    }
+    setPartidaId(null);
+    setIsRodando(false);
+    setSegundos(0);
+    setPlacar1(0);
+    setPlacar2(0);
+    setEventos([]);
+  };
+
   // Seleção de Time
-  const handleSelectTeam = (side: 'A' | 'B', liveTeam: LiveTeam) => {
+  const handleSelectTeam = async (side: 'A' | 'B', liveTeam: LiveTeam) => {
     const bruto = timesDisponiveisBrutos.find((t) => t.numero === liveTeam.id);
     if (!bruto) return;
+
+    if (partidaId) {
+      try {
+        setIsCancelandoPartida(true);
+        await descartarPartidaAberta();
+        toast.info('Partida anterior descartada para troca de time.');
+      } catch (err: any) {
+        toast.error(err?.response?.data?.message || 'Erro ao trocar time da partida.');
+        return;
+      } finally {
+        setIsCancelandoPartida(false);
+      }
+    }
 
     const ativo: TimeAtivoPartida = {
       numero: bruto.numero,
@@ -235,14 +262,42 @@ export const PartidasPage: React.FC = () => {
     }
   };
 
-  const handleClearTeam = (side: 'A' | 'B') => {
-    if (isRodando || partidaId) return;
+  const handleClearTeam = async (side: 'A' | 'B') => {
+    if (isRodando) return;
+    if (partidaId) {
+      try {
+        setIsCancelandoPartida(true);
+        await descartarPartidaAberta();
+        toast.info('Partida reiniciada para troca de time.');
+      } catch (err: any) {
+        toast.error(err?.response?.data?.message || 'Erro ao limpar time da partida.');
+        return;
+      } finally {
+        setIsCancelandoPartida(false);
+      }
+    }
     if (side === 'A') {
       setTime1(null);
       setGoleiro1(null);
     } else {
       setTime2(null);
       setGoleiro2(null);
+    }
+  };
+
+  const handleCancelarPartida = async () => {
+    try {
+      setIsCancelandoPartida(true);
+      await descartarPartidaAberta();
+      setTime1(null);
+      setTime2(null);
+      setGoleiro1(null);
+      setGoleiro2(null);
+      toast.info('Partida cancelada. Selecione os times novamente.');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Erro ao cancelar a partida.');
+    } finally {
+      setIsCancelandoPartida(false);
     }
   };
 
@@ -659,6 +714,8 @@ export const PartidasPage: React.FC = () => {
       allowSubstituicao={true}
       onEncerrarPartida={handleEncerrarPartida}
       isEncerrandoPartida={isFinalizandoPartida}
+      onCancelarPartida={handleCancelarPartida}
+      isCancelandoPartida={isCancelandoPartida}
       onEncerrarRodada={handleEncerrarRodada}
       isEncerrandoRodada={isFinalizandoRodada}
       showEncerrarRodada={true}

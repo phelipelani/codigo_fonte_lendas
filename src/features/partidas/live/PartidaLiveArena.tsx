@@ -9,6 +9,7 @@ import {
   Pause,
   Play,
   Plus,
+  RotateCcw,
   Square,
   Trophy,
   X,
@@ -70,6 +71,8 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
   allowSubstituicao = true,
   onEncerrarPartida,
   isEncerrandoPartida = false,
+  onCancelarPartida,
+  isCancelandoPartida = false,
   onEncerrarRodada,
   isEncerrandoRodada = false,
   showEncerrarRodada = false,
@@ -85,6 +88,7 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
   const [modalSubSide, setModalSubSide] = useState<'A' | 'B' | null>(null);
   const [eventoParaExcluir, setEventoParaExcluir] = useState<LiveEvent | null>(null);
   const [confirmEndMatchOpen, setConfirmEndMatchOpen] = useState(false);
+  const [confirmCancelMatchOpen, setConfirmCancelMatchOpen] = useState(false);
   const [confirmEndRoundOpen, setConfirmEndRoundOpen] = useState(false);
 
   const goleiroA = goleirosDisponiveis.find((g) => g.id === goleiroAId) || null;
@@ -96,7 +100,7 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
     placar: number,
     goleiroNome: string | null
   ) => {
-    const canEditTeam = allowTeamSelection && !isRunning && !hasStarted;
+    const canEditTeam = allowTeamSelection && !isRunning;
     return (
       <div className="flex flex-col items-center min-w-0 w-full">
         {/* Escudo ou Botão Selecionar Time */}
@@ -317,6 +321,21 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
               >
                 <Square size={14} className="fill-current" />
                 <span>ENCERRAR PARTIDA</span>
+              </Button>
+            )}
+
+            {/* Botão CANCELAR / TROCAR TIMES (somente parado E partida já iniciada) */}
+            {hasStarted && onCancelarPartida && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={isCancelandoPartida}
+                onClick={() => setConfirmCancelMatchOpen(true)}
+                data-testid="btn-cancelar-partida"
+                className="w-full h-9 text-[#9AA7B8] hover:text-white hover:bg-[#1B2637] border border-[#273244]/80 font-sport font-bold uppercase tracking-wider text-[11px] rounded-xl flex items-center justify-center gap-1.5"
+              >
+                <RotateCcw size={13} />
+                <span>CANCELAR PARTIDA / TROCAR TIMES</span>
               </Button>
             )}
 
@@ -601,6 +620,23 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
         variant="danger"
         isLoading={isEncerrandoPartida}
       />
+
+      {/* CONFIRMAÇÃO DE CANCELAMENTO DE PARTIDA */}
+      {onCancelarPartida && (
+        <ModalConfirmacaoLive
+          isOpen={confirmCancelMatchOpen}
+          onClose={() => setConfirmCancelMatchOpen(false)}
+          onConfirm={() => {
+            setConfirmCancelMatchOpen(false);
+            onCancelarPartida();
+          }}
+          titulo="Cancelar Partida?"
+          mensagem="O cronômetro, placar e eventos desta partida serão descartados sem salvar resultado, permitindo escolher novos times."
+          confirmLabel="DESCARTAR"
+          variant="danger"
+          isLoading={isCancelandoPartida}
+        />
+      )}
 
       {/* CONFIRMAÇÃO DE ENCERRAMENTO DE RODADA */}
       <ModalConfirmacaoLive

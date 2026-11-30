@@ -118,6 +118,8 @@ export interface PartidaLiveArenaProps {
   // Substituições
   getReservasDisponiveis?: (side: 'A' | 'B') => LivePlayer[];
   onSubstituirJogador?: (side: 'A' | 'B', jogadorSai: LivePlayer, jogadorEntra: LivePlayer) => void;
+  onCancelarPartida?: () => void;
+  isCancelandoPartida?: boolean;
   allowSubstituicao?: boolean;
 
   // Encerramento

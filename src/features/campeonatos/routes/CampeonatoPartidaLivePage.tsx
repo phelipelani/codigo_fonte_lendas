@@ -171,20 +171,61 @@ export const CampeonatoPartidaLivePage: React.FC = () => {
   const handleSelectTeam = (side: 'A' | 'B', liveTeam: LiveTeam) => {
     const bruto = timesDisponiveis.find((t) => t.numero === liveTeam.id);
     if (!bruto) return;
+    const jaIniciada = store.isRunning || segundosDisplay > 0 || store.eventos.length > 0;
     if (side === 'A') {
-      usePartidaLiveStore.setState({ rodadaId: rId, isActive: true, timeA: bruto });
+      usePartidaLiveStore.setState({
+        rodadaId: rId,
+        isActive: true,
+        timeA: bruto,
+        ...(jaIniciada ? { eventos: [], tempoAcumulado: 0, timestampInicio: null, isRunning: false } : {}),
+      });
     } else {
-      usePartidaLiveStore.setState({ rodadaId: rId, isActive: true, timeB: bruto });
+      usePartidaLiveStore.setState({
+        rodadaId: rId,
+        isActive: true,
+        timeB: bruto,
+        ...(jaIniciada ? { eventos: [], tempoAcumulado: 0, timestampInicio: null, isRunning: false } : {}),
+      });
+    }
+    if (jaIniciada) {
+      toast.info('Partida reiniciada com o novo time.');
     }
   };
 
   const handleClearTeam = (side: 'A' | 'B') => {
-    if (store.isRunning || segundosDisplay > 0) return;
+    if (store.isRunning) return;
+    const jaIniciada = segundosDisplay > 0 || store.eventos.length > 0;
     if (side === 'A') {
-      usePartidaLiveStore.setState({ timeA: null, goleiroA: null });
+      usePartidaLiveStore.setState({
+        timeA: null,
+        goleiroA: null,
+        ...(jaIniciada ? { eventos: [], tempoAcumulado: 0, timestampInicio: null, isRunning: false } : {}),
+      });
     } else {
-      usePartidaLiveStore.setState({ timeB: null, goleiroB: null });
+      usePartidaLiveStore.setState({
+        timeB: null,
+        goleiroB: null,
+        ...(jaIniciada ? { eventos: [], tempoAcumulado: 0, timestampInicio: null, isRunning: false } : {}),
+      });
     }
+    if (jaIniciada) {
+      toast.info('Partida reiniciada para troca de time.');
+    }
+  };
+
+  const handleCancelarPartida = () => {
+    usePartidaLiveStore.setState({
+      timeA: null,
+      timeB: null,
+      goleiroA: null,
+      goleiroB: null,
+      eventos: [],
+      tempoAcumulado: 0,
+      timestampInicio: null,
+      isRunning: false,
+      isActive: false,
+    });
+    toast.info('Partida cancelada. Selecione os times novamente.');
   };
 
   const handleSelectGoleiro = (side: 'A' | 'B', gkId: number) => {
@@ -464,6 +505,7 @@ export const CampeonatoPartidaLivePage: React.FC = () => {
       allowSubstituicao={true}
       onEncerrarPartida={handleEncerrarPartida}
       isEncerrandoPartida={salvarPartidaMutation.isPending}
+      onCancelarPartida={handleCancelarPartida}
       onEncerrarRodada={handleEncerrarRodada}
       isEncerrandoRodada={finalizarRodadaMutation.isPending}
       showEncerrarRodada={true}
