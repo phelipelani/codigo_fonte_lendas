@@ -70,18 +70,7 @@ export function AlbumColecionadorPage() {
     return map;
   }, [figurinhas]);
 
-  // Spreads de 2 páginas no desktop
-  const spreads = useMemo<[Pagina, Pagina | null][]>(() => {
-    if (paginas.length === 0) return [];
-    const out: [Pagina, Pagina | null][] = [];
-    out.push([paginas[0], null]);
-    for (let i = 1; i < paginas.length; i += 2) {
-      out.push([paginas[i], paginas[i + 1] ?? null]);
-    }
-    return out;
-  }, [paginas]);
-
-  // Telas fatiadas no mobile
+  // Telas fatiadas no mobile (1 parte por vez, igual ao AlbumPage)
   const telas = useMemo<{ pagina: Pagina; parte: Parte }[]>(() => {
     const out: { pagina: Pagina; parte: Parte }[] = [];
     for (const p of paginas) {
@@ -133,10 +122,12 @@ export function AlbumColecionadorPage() {
   }
 
   const { colecionador, progresso } = album;
-  const maxDesktop = Math.max(0, spreads.length - 1);
+  const maxDesktop = Math.max(0, paginas.length - 1);
   const maxMobile = Math.max(0, telas.length - 1);
   const idxD = Math.min(indiceDesktop, maxDesktop);
   const idxM = Math.min(indiceMobile, maxMobile);
+  const paginaAtual = paginas[idxD] ?? null;
+  const telaAtual = telas[idxM] ?? null;
 
   return (
     <div
@@ -254,37 +245,35 @@ export function AlbumColecionadorPage() {
         <>
           <AlbumErrorBoundary>
             {isDesktop ? (
-              spreads.length > 0 && (
-                <div className="mx-auto w-full max-w-[1160px] rounded-2xl border-2 border-cyan-400/40 bg-[radial-gradient(ellipse_at_center,#243650_0%,#1b2942_48%,#0e1830_100%)] p-4 sm:p-6 shadow-[0_24px_60px_-15px_rgba(34,211,238,0.22)]">
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-                    <div className="rounded-xl bg-[#0b1628]/60 border border-white/10 p-3 sm:p-4 min-h-[540px] flex flex-col">
-                      <PaginaAlbum
-                        pagina={spreads[idxD][0]}
-                        figurinhas={figsPorPagina.get(spreads[idxD][0].id) ?? []}
-                      />
-                    </div>
-                    <div className="rounded-xl bg-[#0b1628]/60 border border-white/10 p-3 sm:p-4 min-h-[540px] flex flex-col">
-                      {spreads[idxD][1] ? (
-                        <PaginaAlbum
-                          pagina={spreads[idxD][1]!}
-                          figurinhas={figsPorPagina.get(spreads[idxD][1]!.id) ?? []}
-                        />
-                      ) : (
-                        <div className="m-auto text-center text-cyan-200/30 text-sm">
-                          Álbum oficial FutLendas
-                        </div>
-                      )}
-                    </div>
-                  </div>
+              paginaAtual && (
+                <div
+                  className={cn(
+                    'relative rounded-2xl border-2 border-cyan-400/40 overflow-hidden',
+                    'h-[600px] sm:h-[680px] lg:h-[780px]',
+                    'bg-[radial-gradient(ellipse_75%_55%_at_50%_40%,#243650_0%,#1b2942_48%,#0e1830_100%)]',
+                    'shadow-[0_0_40px_-12px_rgba(34,211,238,0.3)]'
+                  )}
+                >
+                  <PaginaAlbum
+                    pagina={paginaAtual}
+                    figurinhas={figsPorPagina.get(paginaAtual.id) ?? []}
+                  />
                 </div>
               )
             ) : (
-              telas.length > 0 && (
-                <div className="mx-auto w-full rounded-2xl border-2 border-cyan-400/40 bg-[radial-gradient(ellipse_at_center,#243650_0%,#1b2942_48%,#0e1830_100%)] p-3 sm:p-5 shadow-[0_24px_60px_-15px_rgba(34,211,238,0.22)]">
+              telaAtual && (
+                <div
+                  className={cn(
+                    'relative rounded-2xl border-2 border-cyan-400/40 overflow-hidden',
+                    'min-h-[60vh]',
+                    'bg-[radial-gradient(ellipse_85%_55%_at_50%_30%,#243650_0%,#1b2942_48%,#0e1830_100%)]',
+                    'shadow-[0_0_40px_-12px_rgba(34,211,238,0.3)]'
+                  )}
+                >
                   <TelaAlbum
-                    pagina={telas[idxM].pagina}
-                    figurinhas={figsPorPagina.get(telas[idxM].pagina.id) ?? []}
-                    parte={telas[idxM].parte}
+                    pagina={telaAtual.pagina}
+                    figurinhas={figsPorPagina.get(telaAtual.pagina.id) ?? []}
+                    parte={telaAtual.parte}
                   />
                 </div>
               )
@@ -309,9 +298,9 @@ export function AlbumColecionadorPage() {
 
             <span className="text-xs font-bold text-cyan-200/60">
               {isDesktop
-                ? `Página ${idxD + 1} de ${spreads.length}`
-                : telas[idxM]
-                  ? `${rotuloParte(telas[idxM].parte)} (${idxM + 1}/${telas.length})`
+                ? `Página ${idxD + 1} de ${paginas.length}`
+                : telaAtual
+                  ? `${rotuloParte(telaAtual.parte)} (${idxM + 1}/${telas.length})`
                   : ''}
             </span>
 
