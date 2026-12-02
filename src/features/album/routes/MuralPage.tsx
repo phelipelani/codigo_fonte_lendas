@@ -676,7 +676,7 @@ const DisponibilizarModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
             Clique em uma figurinha repetida para disponibilizar 1 unidade no mural, ou use{' '}
             <strong className="text-amber-300">Disponibilizar todas</strong> para liberar todas as excedentes de uma vez.
           </p>
-          <div className="grid max-h-[55vh] grid-cols-3 sm:grid-cols-4 gap-3 overflow-y-auto pr-1">
+          <div className="grid max-h-[55dvh] grid-cols-3 sm:grid-cols-4 gap-3 overflow-y-auto ios-scroll pr-1">
             {repetidas.map((f) => {
               const excedente =
                 typeof f.excedente_disponivel === 'number'
@@ -774,7 +774,7 @@ const TrocaModal: React.FC<{ troca: TrocaMural; onClose: () => void }> = ({
           Você não tem nenhuma figurinha repetida que {troca.ofertante_nome} precise.
         </p>
       ) : (
-        <div className="grid max-h-[40vh] grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto pr-1">
+        <div className="grid max-h-[40dvh] grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto ios-scroll pr-1">
           {opcoes.map((op) => {
             const sel = escolhida?.id === op.id;
             return (
@@ -861,7 +861,7 @@ const NovidadesModal: React.FC<{
       Enquanto você esteve fora, outros colecionadores trocaram com você no mural:
     </p>
 
-    <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
+    <div className="max-h-[55dvh] space-y-3 overflow-y-auto ios-scroll pr-1">
       {novidades.map((n) => (
         <div
           key={n.id}

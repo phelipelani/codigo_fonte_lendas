@@ -70,7 +70,7 @@ export const RachaoSubstituicaoModal: React.FC<Props> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-[#111722] border-2 border-[#273244] sm:max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden shadow-2xl">
+      <DialogContent className="bg-[#111722] border-2 border-[#273244] sm:max-w-2xl max-h-[90dvh] flex flex-col p-0 overflow-hidden shadow-2xl">
         {/* Cabeçalho */}
         <div className="p-5 border-b border-[#273244] bg-[#161F2E]/70">
           <DialogHeader className="space-y-1 text-left">

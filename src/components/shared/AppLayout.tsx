@@ -9,6 +9,7 @@ import { MoreOptionsMenu } from './MoreOptionsMenu';
 import { AnimatedBackground } from '@/components/ui/AnimatedBackground';
 import { useAppStore } from '@/store/useAppStore';
 import { cn } from '@/lib/utils';
+import { isLiveMatchPath } from '@/lib/iosUtils';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorBoundary } from './ErrorBoundary';
 
@@ -31,32 +32,39 @@ const PageFallback = () => (
 export const AppLayout = () => {
   const location = useLocation();
   const { isSidebarCollapsed } = useAppStore();
+  const isLiveMatch = isLiveMatchPath(location.pathname);
 
   return (
-    <div className="relative flex h-screen w-full overflow-hidden">
+    <div className="relative flex h-dvh-screen w-full overflow-hidden">
       <AnimatedBackground showWaves showCircles showTriangles intensity="medium" />
 
-      {/* Mobile Header — logo + notificações + perfil */}
+      {/* Mobile Header — logo + notificações + perfil (oculto nas telas de partida ao vivo) */}
       <MobileHeader />
 
       {/* Sidebar — desktop permanente; mobile via gaveta/menu */}
       <Sidebar />
 
       {/*
-        Mobile  : pt-14 (mobile header 56px) + pb-24 (bottom nav 64px + padding segurança)
+        Mobile  : pt + safe-area-top + pb + safe-area-bottom (ou tela cheia sem header/bottom nav nas partidas ao vivo)
         Desktop : pl = largura da sidebar, sem pt/pb extra
       */}
       <div
         className={cn(
-          'relative z-10 flex h-full flex-1 flex-col overflow-y-auto overflow-x-hidden',
+          'relative z-10 flex h-full flex-1 flex-col overflow-y-auto overflow-x-hidden ios-scroll',
           'transition-[padding] duration-300 ease-in-out',
-          // Mobile: pt-14 (header) + pb-24 (bottom nav seguro)
-          'pt-14 pb-24 lg:pt-0 lg:pb-0',
+          isLiveMatch
+            ? 'pt-0 pb-0'
+            : 'pt-[calc(3.5rem+env(safe-area-inset-top,0px))] pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pt-0 lg:pb-0',
           // Desktop: recua conforme sidebar
           isSidebarCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[280px]',
         )}
       >
-        <main className="flex-1 px-3 py-3 sm:px-4 sm:py-5 md:px-6 md:py-6 lg:px-8 lg:py-8">
+        <main className={cn(
+          'flex-1',
+          isLiveMatch
+            ? 'p-0 lg:px-8 lg:py-8'
+            : 'px-3 py-3 sm:px-4 sm:py-5 md:px-6 md:py-6 lg:px-8 lg:py-8',
+        )}>
           <div className="mx-auto w-full max-w-[1600px]">
             <ErrorBoundary>
               <Suspense fallback={<PageFallback />}>

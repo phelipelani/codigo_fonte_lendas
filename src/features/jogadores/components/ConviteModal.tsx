@@ -12,6 +12,9 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Convite } from '@/@types';
+import { parseApiDate } from '@/lib/utils';
+import { copyToClipboard } from '@/lib/iosUtils';
+import { toast } from 'sonner';
 
 type ConviteModalProps = {
   open: boolean;
@@ -24,15 +27,21 @@ export const ConviteModal = ({ open, onOpenChange, convite }: ConviteModalProps)
 
   if (!convite) return null;
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(convite.link);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyLink = async () => {
+    const ok = await copyToClipboard(convite.link);
+    if (ok) {
+      setCopied(true);
+      toast.success('Link copiado!');
+      setTimeout(() => setCopied(false), 2000);
+    } else {
+      toast.error('Não foi possível copiar automaticamente.');
+    }
   };
 
-  // Formata data de expiração
+  // Formata data de expiração (compatível com Safari/WebKit)
   const formatExpiraEm = (dataISO: string) => {
-    const data = new Date(dataISO);
+    const data = parseApiDate(dataISO);
+    if (!data) return '-';
     return new Intl.DateTimeFormat('pt-BR', {
       dateStyle: 'short',
       timeStyle: 'short',
@@ -42,9 +51,10 @@ export const ConviteModal = ({ open, onOpenChange, convite }: ConviteModalProps)
   // Calcula tempo restante
   const getTempoRestante = (dataISO: string) => {
     const agora = new Date();
-    const expira = new Date(dataISO);
+    const expira = parseApiDate(dataISO);
+    if (!expira) return '-';
     const diff = expira.getTime() - agora.getTime();
-    const horas = Math.floor(diff / (1000 * 60 * 60));
+    const horas = Math.max(0, Math.floor(diff / (1000 * 60 * 60)));
     return `${horas}h restantes`;
   };
 

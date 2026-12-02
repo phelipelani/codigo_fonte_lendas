@@ -177,7 +177,7 @@ export const ModalGolLive: React.FC<Props> = ({
         </div>
 
         {/* Lista de Jogadores */}
-        <div className="px-3.5 pb-2 space-y-1.5 overflow-y-auto flex-1 min-h-0">
+        <div className="px-3.5 pb-2 space-y-1.5 overflow-y-auto ios-scroll flex-1 min-h-0">
           {playersList.length === 0 ? (
             <p className="text-center text-xs text-[#9AA7B8] py-5">
               Nenhum jogador disponível nesta lista.

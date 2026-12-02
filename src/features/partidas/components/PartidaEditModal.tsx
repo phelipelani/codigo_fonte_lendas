@@ -43,6 +43,16 @@ export function PartidaEditModal({ isOpen, onClose, partida }: Props) {
     staleTime: 0,
   });
 
+  const needsFallbackPlayers =
+    !!detalhes &&
+    ((detalhes.timeA?.length ?? 0) === 0 || (detalhes.timeB?.length ?? 0) === 0);
+
+  const { data: todosJogadores } = useQuery({
+    queryKey: ['jogadores-fallback-sumula'],
+    queryFn: async () => (await api.get('/jogadores')).data,
+    enabled: isOpen && needsFallbackPlayers,
+  });
+
   // Carrega eventos existentes (só na primeira vez que detalhes chega)
   useEffect(() => {
     if (detalhes && !loaded) {
@@ -70,32 +80,41 @@ export function PartidaEditModal({ isOpen, onClose, partida }: Props) {
       setAddTimeId('');
       setAddAutorId('');
       setAddAssistId('sem_assist');
+      setTipoEvento('gol');
     }
   }, [isOpen]);
 
   const elencoOrganizado = useMemo(() => {
     if (!detalhes) return { timeA: [], timeB: [] };
-    return { timeA: detalhes.timeA || [], timeB: detalhes.timeB || [] };
-  }, [detalhes]);
+    const fallbackList = Array.isArray(todosJogadores)
+      ? todosJogadores.map((j: any) => ({ jogador_id: Number(j.id ?? j.jogador_id), nome: j.nome }))
+      : [];
+    const tA = detalhes.timeA?.length ? detalhes.timeA : fallbackList;
+    const tB = detalhes.timeB?.length ? detalhes.timeB : fallbackList;
+    return { timeA: tA, timeB: tB };
+  }, [detalhes, todosJogadores]);
+
+  const timeAIdNum = Number(detalhes?.partida?.timeA_id);
+  const timeBIdNum = Number(detalhes?.partida?.timeB_id);
 
   const placarA = eventos.filter(e =>
-    (e.tipo === 'gol' && e.time_id === detalhes?.partida.timeA_id) ||
-    (e.tipo === 'gol_contra' && e.time_id === detalhes?.partida.timeB_id)
+    (e.tipo === 'gol' && Number(e.time_id) === timeAIdNum) ||
+    (e.tipo === 'gol_contra' && Number(e.time_id) === timeBIdNum)
   ).length;
 
   const placarB = eventos.filter(e =>
-    (e.tipo === 'gol' && e.time_id === detalhes?.partida.timeB_id) ||
-    (e.tipo === 'gol_contra' && e.time_id === detalhes?.partida.timeA_id)
+    (e.tipo === 'gol' && Number(e.time_id) === timeBIdNum) ||
+    (e.tipo === 'gol_contra' && Number(e.time_id) === timeAIdNum)
   ).length;
 
   const handleAddGol = () => {
     if (!addTimeId || !addAutorId) return;
     const tId = Number(addTimeId);
     const aId = Number(addAutorId);
-    const asId = addAssistId === 'sem_assist' ? null : Number(addAssistId);
-    const lista = tId === detalhes.partida.timeA_id ? elencoOrganizado.timeA : elencoOrganizado.timeB;
-    const autor = lista.find((j: any) => j.jogador_id === aId);
-    const assist = asId ? lista.find((j: any) => j.jogador_id === asId) : null;
+    const asId = tipoEvento === 'gol' && addAssistId !== 'sem_assist' ? Number(addAssistId) : null;
+    const lista = tId === timeAIdNum ? elencoOrganizado.timeA : elencoOrganizado.timeB;
+    const autor = lista.find((j: any) => Number(j.jogador_id) === aId);
+    const assist = asId ? lista.find((j: any) => Number(j.jogador_id) === asId) : null;
     setEventos(prev => [...prev, {
       id: `temp-${Date.now()}`,
       tipo: tipoEvento,
@@ -141,15 +160,15 @@ export function PartidaEditModal({ isOpen, onClose, partida }: Props) {
 
   if (!isOpen) return null;
 
-  const jogadoresSelect = Number(addTimeId) === detalhes?.partida.timeA_id
+  const jogadoresSelect = Number(addTimeId) === timeAIdNum
     ? elencoOrganizado.timeA : elencoOrganizado.timeB;
 
-  const eventosTimeA = eventos.filter(e => e.time_id === detalhes?.partida.timeA_id);
-  const eventosTimeB = eventos.filter(e => e.time_id === detalhes?.partida.timeB_id);
+  const eventosTimeA = eventos.filter(e => Number(e.time_id) === timeAIdNum);
+  const eventosTimeB = eventos.filter(e => Number(e.time_id) === timeBIdNum);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-surface border-border sm:max-w-lg max-h-[92vh] overflow-y-auto scrollbar-hide">
+      <DialogContent className="bg-surface border-border sm:max-w-lg max-h-[92dvh] overflow-y-auto ios-scroll scrollbar-hide">
         <DialogHeader>
           <DialogTitle className="text-center">Editor de Súmula</DialogTitle>
         </DialogHeader>
@@ -210,7 +229,13 @@ export function PartidaEditModal({ isOpen, onClose, partida }: Props) {
                   </SelectContent>
                 </Select>
 
-                <Select value={tipoEvento} onValueChange={(v: any) => setTipoEvento(v)}>
+                <Select
+                  value={tipoEvento}
+                  onValueChange={(v: EventoEditavel['tipo']) => {
+                    setTipoEvento(v);
+                    if (v !== 'gol') setAddAssistId('sem_assist');
+                  }}
+                >
                   <SelectTrigger className="bg-surface border-border h-9 text-xs">
                     <SelectValue />
                   </SelectTrigger>
@@ -227,7 +252,7 @@ export function PartidaEditModal({ isOpen, onClose, partida }: Props) {
               <div className="grid grid-cols-2 gap-2">
                 <Select value={addAutorId} onValueChange={setAddAutorId} disabled={!addTimeId}>
                   <SelectTrigger className="bg-surface border-border h-9 text-xs">
-                    <SelectValue placeholder="Quem marcou?" />
+                    <SelectValue placeholder={tipoEvento.startsWith('cartao') ? 'Quem recebeu?' : 'Quem marcou?'} />
                   </SelectTrigger>
                   <SelectContent className="max-h-52">
                     {jogadoresSelect.map((j: any) => (

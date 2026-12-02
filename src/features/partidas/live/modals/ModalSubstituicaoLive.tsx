@@ -73,7 +73,7 @@ export const ModalSubstituicaoLive: React.FC<Props> = ({
         </div>
 
         {/* Lista */}
-        <div className="px-4 py-2 space-y-2 overflow-y-auto flex-1 min-h-0">
+        <div className="px-4 py-2 space-y-2 overflow-y-auto ios-scroll flex-1 min-h-0">
           {step === 'sair' ? (
             team.jogadores.length === 0 ? (
               <p className="text-center text-xs text-[#9AA7B8] py-6">

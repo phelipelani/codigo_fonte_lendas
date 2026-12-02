@@ -111,7 +111,7 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
                 type="button"
                 aria-label={`Remover ${team.nome}`}
                 onClick={() => onClearTeam(side)}
-                className="absolute -top-1 right-1 sm:right-3 w-6 h-6 rounded-full bg-[#1B2637] border border-[#273244] hover:border-[#EF4148] text-[#9AA7B8] hover:text-[#EF4148] flex items-center justify-center z-10"
+                className="absolute -top-1 right-1 sm:right-3 w-8 h-8 rounded-full bg-[#1B2637] border border-[#273244] hover:border-[#EF4148] text-[#9AA7B8] hover:text-[#EF4148] flex items-center justify-center z-10 active:scale-90 transition-transform"
               >
                 <X size={12} />
               </button>
@@ -188,37 +188,39 @@ export const PartidaLiveArena: React.FC<PartidaLiveArenaProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#101722] text-white flex flex-col overflow-x-hidden select-none pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <div className="min-h-dvh-screen bg-[#101722] text-white flex flex-col overflow-x-hidden select-none pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
       {/* ── CABEÇALHO SUPERIOR ── */}
-      <header className="bg-[#1B2637] border-b border-[#273244] px-3 sm:px-6 h-14 flex items-center justify-between sticky top-0 z-30 shrink-0">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={onExit}
-          className="text-white hover:bg-[#101722]/60 font-sport font-black uppercase tracking-wider text-xs h-10 px-2.5"
-        >
-          <ArrowLeft size={16} className="mr-1.5" />
-          SAIR
-        </Button>
+      <header className="bg-[#1B2637] border-b border-[#273244] sticky top-0 z-30 shrink-0 safe-area-top safe-area-x transform-gpu">
+        <div className="px-3 sm:px-6 h-14 flex items-center justify-between">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onExit}
+            className="text-white hover:bg-[#101722]/60 font-sport font-black uppercase tracking-wider text-xs h-10 px-2.5"
+          >
+            <ArrowLeft size={16} className="mr-1.5" />
+            SAIR
+          </Button>
 
-        <div className="text-center min-w-0 px-2">
-          <p className="font-sport font-black uppercase tracking-wider text-xs sm:text-sm text-white truncate">
-            {tituloHeader}
-          </p>
-          {subtituloHeader && (
-            <p className="text-[10px] text-[#9AA7B8] uppercase font-semibold truncate">
-              {subtituloHeader}
+          <div className="text-center min-w-0 px-2">
+            <p className="font-sport font-black uppercase tracking-wider text-xs sm:text-sm text-white truncate">
+              {tituloHeader}
             </p>
-          )}
-        </div>
+            {subtituloHeader && (
+              <p className="text-[10px] text-[#9AA7B8] uppercase font-semibold truncate">
+                {subtituloHeader}
+              </p>
+            )}
+          </div>
 
-        <div className="w-16 flex justify-end shrink-0">
-          {isRunning && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EF4148]/20 border border-[#EF4148]/50 text-[10px] font-sport font-black uppercase text-[#EF4148]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#EF4148] animate-pulse" />
-              AO VIVO
-            </span>
-          )}
+          <div className="w-16 flex justify-end shrink-0">
+            {isRunning && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EF4148]/20 border border-[#EF4148]/50 text-[10px] font-sport font-black uppercase text-[#EF4148]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#EF4148] animate-pulse" />
+                AO VIVO
+              </span>
+            )}
+          </div>
         </div>
       </header>
 

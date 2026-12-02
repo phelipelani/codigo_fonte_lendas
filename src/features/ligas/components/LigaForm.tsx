@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/Form';
 import { Input } from '@/components/ui/Input';
 import { Liga } from '@/@types';
+import { getApiDateTimestamp } from '@/lib/utils';
 
 // Schema de Validação
 export const LigaFormSchema = z
@@ -30,7 +31,7 @@ export const LigaFormSchema = z
       message: 'Data de término inválida.',
     }),
   })
-  .refine((data) => new Date(data.data_fim) >= new Date(data.data_inicio), {
+  .refine((data) => getApiDateTimestamp(data.data_fim) >= getApiDateTimestamp(data.data_inicio), {
     message: 'Data de término deve ser após a data de início.',
     path: ['data_fim'],
   });

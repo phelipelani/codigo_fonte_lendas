@@ -1,7 +1,7 @@
 // Arquivo: src/components/shared/AnimatedTabs.tsx
 // Tabs com animação de slide horizontal + indicator animado
-import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useRef, useEffect, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
 export interface TabItem {
@@ -20,22 +20,6 @@ interface AnimatedTabsProps {
   className?: string;
 }
 
-// Variantes de animação para o conteúdo das tabs
-const tabContentVariants = {
-  enter: (direction: number) => ({
-    x: direction > 0 ? 60 : -60,
-    opacity: 0,
-  }),
-  center: {
-    x: 0,
-    opacity: 1,
-  },
-  exit: (direction: number) => ({
-    x: direction > 0 ? -60 : 60,
-    opacity: 0,
-  }),
-};
-
 const AnimatedTabs = React.memo(function AnimatedTabs({
   tabs,
   activeTab,
@@ -45,17 +29,7 @@ const AnimatedTabs = React.memo(function AnimatedTabs({
   accentColor = 'cyan',
   className,
 }: AnimatedTabsProps) {
-  const [direction, setDirection] = useState(0);
-  const prevTabRef = useRef(activeTab);
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  // Calcular direção da animação
-  useEffect(() => {
-    const prevIdx = tabs.findIndex((t) => t.id === prevTabRef.current);
-    const nextIdx = tabs.findIndex((t) => t.id === activeTab);
-    setDirection(nextIdx > prevIdx ? 1 : -1);
-    prevTabRef.current = activeTab;
-  }, [activeTab, tabs]);
 
   const handleTabClick = useCallback(
     (tabId: string) => {
@@ -86,7 +60,7 @@ const AnimatedTabs = React.memo(function AnimatedTabs({
       <div
         ref={scrollRef}
         className={cn(
-          'flex overflow-x-auto scrollbar-hide gap-1.5 pb-1 mb-4',
+          'flex overflow-x-auto ios-scroll scrollbar-hide gap-1.5 pb-1 mb-4',
           isPills ? '' : 'border-b border-white/[0.06]',
         )}
       >
@@ -98,7 +72,7 @@ const AnimatedTabs = React.memo(function AnimatedTabs({
               data-active={isActive}
               onClick={() => handleTabClick(tab.id)}
               className={cn(
-                'relative flex items-center gap-2 px-4 py-2.5 text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all duration-200',
+                'relative flex items-center gap-2 px-4 py-2.5 min-h-[40px] text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all duration-200',
                 isPills && 'rounded-full border',
                 isPills && isActive
                   ? (accentColor === 'pink'
@@ -133,21 +107,16 @@ const AnimatedTabs = React.memo(function AnimatedTabs({
         })}
       </div>
 
-      {/* Tab content com slide animation */}
-      <div className="relative overflow-hidden">
-        <AnimatePresence mode="wait" custom={direction}>
-          <motion.div
-            key={activeTab}
-            custom={direction}
-            variants={tabContentVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
-          >
-            {children}
-          </motion.div>
-        </AnimatePresence>
+      {/* Tab content sem AnimatePresence mode="wait" nem overflow-hidden (evita travar oculto no iOS WebKit) */}
+      <div className="relative overflow-x-clip">
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0.9, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+        >
+          {children}
+        </motion.div>
       </div>
     </div>
   );

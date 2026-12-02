@@ -200,7 +200,7 @@ export const CupsHistory = memo(({ copas }: { copas: CopaItem[] }) => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl bg-[#0d1623] border border-white/10 rounded-2xl p-6 shadow-2xl relative max-h-[85vh] flex flex-col"
+              className="w-full max-w-2xl bg-[#0d1623] border border-white/10 rounded-2xl p-6 shadow-2xl relative max-h-[85dvh] flex flex-col"
             >
               <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-4">
                 <div className="flex items-center gap-2">

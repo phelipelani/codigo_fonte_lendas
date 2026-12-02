@@ -1,18 +1,27 @@
 // Arquivo: src/features/Campeonatos/components/StatsTab.tsx
 import { useState, useMemo, useCallback, memo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useStatsAvancadas, useRodadasCampeonato } from '@/api/campeonatoApi';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Card } from '@/components/ui/Card';
 import {
   Trophy, Footprints, Shield, User, Calendar, Filter,
   ChevronDown, ArrowUpDown, ArrowDown, Star, Zap, Crown,
-  Swords, TrendingDown, Target, ShieldCheck, ChevronRight,
+  Swords, TrendingDown, Target, ShieldCheck, ChevronRight, AlertTriangle,
 } from 'lucide-react';
 import { cn, getApiDateTimestamp, formatDateDayMonth } from '@/lib/utils';
 
 interface Props { campeonatoId: number; }
 type OrdenacaoCampo = 'pontos' | 'gols' | 'assistencias' | 'vitorias' | 'jogos' | 'empates' | 'derrotas' | 'cartoes_amarelos' | 'cartoes_azuis' | 'cartoes_vermelhos';
+
+const AVATAR_SIZES: Record<number, string> = {
+  6: 'w-6 h-6',
+  7: 'w-7 h-7',
+  8: 'w-8 h-8',
+  9: 'w-9 h-9',
+  12: 'w-12 h-12',
+  16: 'w-16 h-16',
+};
 
 // ─────────────────────────────────────────────────────────────
 // Avatar
@@ -21,7 +30,8 @@ const Avatar = memo(({ src, nome, size = 8, className = '' }: {
   src?: string | null; nome: string; size?: number; className?: string;
 }) => (
   <div className={cn(
-    `w-${size} h-${size} rounded-full bg-surfaceElevated border border-borderLight flex-shrink-0 overflow-hidden`,
+    AVATAR_SIZES[size] || 'w-8 h-8',
+    'rounded-full bg-surfaceElevated border border-borderLight flex-shrink-0 overflow-hidden',
     className,
   )}>
     {src
@@ -75,7 +85,7 @@ const PodiumTop5 = memo(({ players, config }: { players: any[]; config: PodiumCo
           {podioPlayers.map((p, i) => {
             if (!p) return <div key={i} className="w-[30%]" />;
             return (
-              <motion.div key={p.id + '_' + i} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }} className="flex flex-col items-center gap-1 w-[30%]">
+              <div key={p.id + '_' + i} className="flex flex-col items-center gap-1 w-[30%]">
                 <div className="relative">
                   {ranks[i] === 1 && (
                     <motion.div animate={{ y: [0, -3, 0] }} transition={{ repeat: Infinity, duration: 2 }} className="absolute -top-5 left-1/2 -translate-x-1/2 text-yellow-400">
@@ -91,7 +101,7 @@ const PodiumTop5 = memo(({ players, config }: { players: any[]; config: PodiumCo
                   <span className="text-[10px] text-white/70 mb-1">{config.unidade}</span>
                   <span className="w-5 h-5 rounded-full bg-black/30 flex items-center justify-center text-xs font-black text-white mb-2">{ranks[i]}º</span>
                 </div>
-              </motion.div>
+              </div>
             );
           })}
         </div>
@@ -100,7 +110,7 @@ const PodiumTop5 = memo(({ players, config }: { players: any[]; config: PodiumCo
         {extraPlayers.length > 0 && (
           <div className="mt-3 space-y-1.5 border-t border-white/10 pt-3">
             {extraPlayers.map((p, i) => (
-              <motion.div key={p.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.06 }}
+              <div key={p.id}
                 className="flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-white/5 transition-colors">
                 <span className="text-xs font-black text-white/30 w-5 text-center">{i + 4}º</span>
                 <Avatar src={p.foto_url} nome={p.nome} size={7} />
@@ -111,7 +121,7 @@ const PodiumTop5 = memo(({ players, config }: { players: any[]; config: PodiumCo
                 <div className={cn('px-2 py-0.5 rounded-lg text-xs font-black text-white bg-gradient-to-r', config.gradientFrom, config.gradientTo)}>
                   {getValue(p)} <span className="text-[9px] font-normal opacity-70">{config.unidade}</span>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
         )}
@@ -366,24 +376,24 @@ const TimeCard = memo(({ time, todosJogadores, todosGoleiros, todosTimesTotais, 
             Nenhum goleiro encontrado para este time.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto ios-scroll">
             <table className="w-full text-sm">
               <thead className="text-textMuted uppercase text-[11px] bg-surfaceElevated/60">
                 <tr>
-                  <th className="px-4 py-2.5 text-left">Goleiro</th>
-                  <th className="px-3 py-2.5 text-center">Jogos</th>
-                  <th className="px-3 py-2.5 text-center text-green-400">V</th>
-                  <th className="px-3 py-2.5 text-center text-yellow-400">E</th>
-                  <th className="px-3 py-2.5 text-center text-red-400">D</th>
-                  <th className="px-3 py-2.5 text-center text-yellow-300">CS</th>
-                  <th className="px-3 py-2.5 text-center text-red-400">GS</th>
-                  <th className="px-3 py-2.5 text-center text-textMuted hidden sm:table-cell">Média</th>
+                  <th className="px-3 py-2.5 sm:px-4 text-left whitespace-nowrap">Goleiro</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center whitespace-nowrap">Jogos</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-green-400 whitespace-nowrap">V</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-yellow-400 whitespace-nowrap">E</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-red-400 whitespace-nowrap">D</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-yellow-300 whitespace-nowrap">CS</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-red-400 whitespace-nowrap">GS</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-textMuted whitespace-nowrap">Média</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/40">
+              <tbody className="divide-y divide-border/40 tabular-nums">
                 {goleirosDoTime.map((g: any, i: number) => (
                   <tr key={g.id} className={cn('hover:bg-white/5 transition-colors', i === 0 && 'bg-yellow-500/5')}>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3 sm:px-4 whitespace-nowrap">
                       <div className="flex items-center gap-2.5">
                         <div className="relative">
                           <Avatar src={g.foto_url} nome={g.nome} size={9} className="border border-yellow-500/30" />
@@ -399,13 +409,13 @@ const TimeCard = memo(({ time, todosJogadores, todosGoleiros, todosTimesTotais, 
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-center font-bold">{g.jogos}</td>
-                    <td className="px-3 py-3 text-center text-green-400 font-bold">{g.vitorias}</td>
-                    <td className="px-3 py-3 text-center text-yellow-400">{g.empates}</td>
-                    <td className="px-3 py-3 text-center text-red-400">{g.derrotas}</td>
-                    <td className="px-3 py-3 text-center text-yellow-300 font-bold">{g.clean_sheets}</td>
-                    <td className="px-3 py-3 text-center text-red-400">{g.gols_sofridos}</td>
-                    <td className="px-3 py-3 text-center text-textMuted hidden sm:table-cell">{g.media_gols ?? '0.00'}</td>
+                    <td className="px-2.5 py-3 sm:px-3 text-center font-bold whitespace-nowrap">{g.jogos}</td>
+                    <td className="px-2.5 py-3 sm:px-3 text-center text-green-400 font-bold whitespace-nowrap">{g.vitorias}</td>
+                    <td className="px-2.5 py-3 sm:px-3 text-center text-yellow-400 whitespace-nowrap">{g.empates}</td>
+                    <td className="px-2.5 py-3 sm:px-3 text-center text-red-400 whitespace-nowrap">{g.derrotas}</td>
+                    <td className="px-2.5 py-3 sm:px-3 text-center text-yellow-300 font-bold whitespace-nowrap">{g.clean_sheets}</td>
+                    <td className="px-2.5 py-3 sm:px-3 text-center text-red-400 whitespace-nowrap">{g.gols_sofridos}</td>
+                    <td className="px-2.5 py-3 sm:px-3 text-center text-textMuted whitespace-nowrap">{g.media_gols ?? '0.00'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -496,25 +506,25 @@ const TimeCard = memo(({ time, todosJogadores, todosGoleiros, todosTimesTotais, 
             Nenhum jogador registrado para este time.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto ios-scroll">
             <table className="w-full text-sm">
               <thead className="text-textMuted uppercase text-[11px] bg-surfaceElevated/60">
                 <tr>
-                  <th className="px-4 py-2.5 text-left">Jogador</th>
-                  <th className="px-3 py-2.5 text-center">J</th>
-                  <th className="px-3 py-2.5 text-center text-amber-400">PTS</th>
-                  <th className="px-3 py-2.5 text-center text-green-400">G</th>
-                  <th className="px-3 py-2.5 text-center text-blue-400">A</th>
-                  <th className="px-3 py-2.5 text-center text-yellow-300 hidden sm:table-cell">CS</th>
-                  <th className="px-3 py-2.5 text-center text-green-400 hidden sm:table-cell">V</th>
-                  <th className="px-3 py-2.5 text-center text-textMuted hidden md:table-cell">E</th>
-                  <th className="px-3 py-2.5 text-center text-red-400 hidden md:table-cell">D</th>
+                  <th className="px-3 py-2.5 sm:px-4 text-left whitespace-nowrap">Jogador</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center whitespace-nowrap">J</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-amber-400 whitespace-nowrap">PTS</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-green-400 whitespace-nowrap">G</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-blue-400 whitespace-nowrap">A</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-yellow-300 whitespace-nowrap">CS</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-green-400 whitespace-nowrap">V</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-textMuted whitespace-nowrap">E</th>
+                  <th className="px-2.5 py-2.5 sm:px-3 text-center text-red-400 whitespace-nowrap">D</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/40">
+              <tbody className="divide-y divide-border/40 tabular-nums">
                 {jogadoresDoTime.map((j: any, idx: number) => (
                   <tr key={`${j.id}_${j.time_id}`} className={cn('hover:bg-white/5 transition-colors', idx === 0 && 'bg-amber-500/5')}>
-                    <td className="px-4 py-2.5">
+                    <td className="px-3 py-2.5 sm:px-4 whitespace-nowrap">
                       <div className="flex items-center gap-2.5">
                         <div className="relative">
                           <Avatar src={j.foto_url} nome={j.nome} size={8} />
@@ -530,14 +540,14 @@ const TimeCard = memo(({ time, todosJogadores, todosGoleiros, todosTimesTotais, 
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-2.5 text-center text-textMuted">{j.jogos}</td>
-                    <td className="px-3 py-2.5 text-center font-black text-amber-400">{j.pontos}</td>
-                    <td className="px-3 py-2.5 text-center font-bold text-green-400">{j.gols}</td>
-                    <td className="px-3 py-2.5 text-center text-blue-400">{j.assistencias}</td>
-                    <td className="px-3 py-2.5 text-center text-yellow-300 hidden sm:table-cell">{j.clean_sheets ?? 0}</td>
-                    <td className="px-3 py-2.5 text-center text-green-400 hidden sm:table-cell">{j.vitorias}</td>
-                    <td className="px-3 py-2.5 text-center text-textMuted hidden md:table-cell">{j.empates}</td>
-                    <td className="px-3 py-2.5 text-center text-red-400 hidden md:table-cell">{j.derrotas}</td>
+                    <td className="px-2.5 py-2.5 sm:px-3 text-center text-textMuted whitespace-nowrap">{j.jogos}</td>
+                    <td className="px-2.5 py-2.5 sm:px-3 text-center font-black text-amber-400 whitespace-nowrap">{j.pontos}</td>
+                    <td className="px-2.5 py-2.5 sm:px-3 text-center font-bold text-green-400 whitespace-nowrap">{j.gols}</td>
+                    <td className="px-2.5 py-2.5 sm:px-3 text-center text-blue-400 whitespace-nowrap">{j.assistencias}</td>
+                    <td className="px-2.5 py-2.5 sm:px-3 text-center text-yellow-300 whitespace-nowrap">{j.clean_sheets ?? 0}</td>
+                    <td className="px-2.5 py-2.5 sm:px-3 text-center text-green-400 whitespace-nowrap">{j.vitorias}</td>
+                    <td className="px-2.5 py-2.5 sm:px-3 text-center text-textMuted whitespace-nowrap">{j.empates}</td>
+                    <td className="px-2.5 py-2.5 sm:px-3 text-center text-red-400 whitespace-nowrap">{j.derrotas}</td>
                   </tr>
                 ))}
               </tbody>
@@ -561,7 +571,7 @@ export function StatsTab({ campeonatoId }: Props) {
   const [ordenacao, setOrdenacao]       = useState<OrdenacaoCampo>('pontos');
 
   const { data: rodadas }   = useRodadasCampeonato(campeonatoId);
-  const { data, isLoading } = useStatsAvancadas(campeonatoId, rodadaSelecionada);
+  const { data, isLoading, isError, refetch } = useStatsAvancadas(campeonatoId, rodadaSelecionada);
 
   const rodadasFinalizadas = useMemo(
     () => (rodadas ?? [])
@@ -698,6 +708,19 @@ export function StatsTab({ campeonatoId }: Props) {
   }, [processados, ordenacao]);
 
   if (isLoading) return <Skeleton className="h-96 w-full rounded-lg" />;
+  if (isError) return (
+    <div className="flex flex-col items-center justify-center gap-3 text-center text-textMuted p-10 sm:p-14 border border-border bg-surface/50 rounded-2xl">
+      <AlertTriangle size={40} className="text-amber-400 opacity-80" />
+      <p className="font-semibold text-textPrimary">Não foi possível carregar as estatísticas.</p>
+      <button
+        type="button"
+        onClick={() => refetch()}
+        className="px-4 py-2 min-h-[40px] rounded-lg bg-accentPrimary/20 border border-accentPrimary/40 text-accentPrimary text-xs font-bold uppercase tracking-wider active:scale-95 transition-transform"
+      >
+        Tentar novamente
+      </button>
+    </div>
+  );
   if (!processados || !data) return (
     <div className="flex flex-col items-center justify-center text-textMuted p-16 border border-dashed border-border rounded-2xl">
       <Trophy size={48} className="opacity-20 mb-4" />
@@ -725,14 +748,14 @@ export function StatsTab({ campeonatoId }: Props) {
         <div className="bg-surface border border-border rounded-full p-1 flex gap-1">
           <button
             onClick={() => setSubTab('jogadores')}
-            className={cn('px-5 py-2 rounded-full text-sm font-bold transition-all flex items-center gap-2',
+            className={cn('px-5 py-2 min-h-[40px] rounded-full text-sm font-bold transition-all flex items-center gap-2',
               subTab === 'jogadores' ? 'bg-accentPrimary text-white shadow-lg' : 'text-textMuted hover:text-white')}
           >
             <User size={14} /> Jogadores
           </button>
           <button
             onClick={() => setSubTab('times')}
-            className={cn('px-5 py-2 rounded-full text-sm font-bold transition-all flex items-center gap-2',
+            className={cn('px-5 py-2 min-h-[40px] rounded-full text-sm font-bold transition-all flex items-center gap-2',
               subTab === 'times' ? 'bg-accentSecondary text-black shadow-lg' : 'text-textMuted hover:text-white')}
           >
             <Swords size={14} /> Times
@@ -742,8 +765,9 @@ export function StatsTab({ campeonatoId }: Props) {
         {/* Filtro */}
         <div className="relative">
           <button
+            type="button"
             onClick={() => setShowDropdown(!showDropdown)}
-            className={cn('flex items-center gap-2 px-4 py-2 rounded-lg border transition-all',
+            className={cn('flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg border transition-all whitespace-nowrap',
               rodadaSelecionada ? 'bg-cyan-500/10 border-cyan-500/40 text-cyan-400' : 'bg-surface border-border text-textMuted hover:border-cyan-500/40')}
           >
             <Filter size={14} />
@@ -751,27 +775,34 @@ export function StatsTab({ campeonatoId }: Props) {
             <ChevronDown size={14} className={cn('transition-transform', showDropdown && 'rotate-180')} />
           </button>
           {showDropdown && (
-            <div className="absolute right-0 mt-2 w-52 bg-surface border border-border rounded-xl shadow-2xl z-50 overflow-hidden">
-              <div className="p-2 border-b border-border">
-                <span className="text-xs text-textMuted font-bold uppercase">Filtrar por Rodada</span>
-              </div>
-              <div className="max-h-60 overflow-y-auto">
-                <button onClick={() => { setRodadaSelecionada(null); setShowDropdown(false); }}
-                  className={cn('w-full px-4 py-2.5 text-left text-sm flex items-center gap-3 hover:bg-cyan-500/10', !rodadaSelecionada && 'bg-cyan-500/10 text-cyan-400')}>
-                  <div className={cn('w-1.5 h-1.5 rounded-full', !rodadaSelecionada ? 'bg-cyan-400' : 'bg-borderLight')} />
-                  Todas as Rodadas
-                </button>
-                {rodadasFinalizadas.map((r: any, idx: number) => (
-                  <button key={r.id} onClick={() => { setRodadaSelecionada(r.id); setShowDropdown(false); }}
-                    className={cn('w-full px-4 py-2.5 text-left text-sm flex items-center gap-3 hover:bg-cyan-500/10', rodadaSelecionada === r.id && 'bg-cyan-500/10 text-cyan-400')}>
-                    <div className={cn('w-1.5 h-1.5 rounded-full', rodadaSelecionada === r.id ? 'bg-cyan-400' : 'bg-borderLight')} />
-                    <Calendar size={13} className="text-textMuted" />
-                    <span>Rodada {idx + 1}</span>
-                    <span className="ml-auto text-xs text-textMuted">{fmtDate(r.data)}</span>
+            <>
+              <div
+                className="fixed inset-0 z-[1190]"
+                onClick={() => setShowDropdown(false)}
+                aria-hidden="true"
+              />
+              <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-56 bg-surface border border-border rounded-xl shadow-2xl z-[1200] overflow-hidden">
+                <div className="p-2 border-b border-border">
+                  <span className="text-xs text-textMuted font-bold uppercase">Filtrar por Rodada</span>
+                </div>
+                <div className="max-h-60 overflow-y-auto ios-scroll">
+                  <button type="button" onClick={() => { setRodadaSelecionada(null); setShowDropdown(false); }}
+                    className={cn('w-full px-4 py-2.5 min-h-[40px] text-left text-sm flex items-center gap-3 hover:bg-cyan-500/10', !rodadaSelecionada && 'bg-cyan-500/10 text-cyan-400')}>
+                    <div className={cn('w-1.5 h-1.5 rounded-full', !rodadaSelecionada ? 'bg-cyan-400' : 'bg-borderLight')} />
+                    Todas as Rodadas
                   </button>
-                ))}
+                  {rodadasFinalizadas.map((r: any, idx: number) => (
+                    <button type="button" key={r.id} onClick={() => { setRodadaSelecionada(r.id); setShowDropdown(false); }}
+                      className={cn('w-full px-4 py-2.5 min-h-[40px] text-left text-sm flex items-center gap-3 hover:bg-cyan-500/10', rodadaSelecionada === r.id && 'bg-cyan-500/10 text-cyan-400')}>
+                      <div className={cn('w-1.5 h-1.5 rounded-full', rodadaSelecionada === r.id ? 'bg-cyan-400' : 'bg-borderLight')} />
+                      <Calendar size={13} className="text-textMuted" />
+                      <span>Rodada {idx + 1}</span>
+                      <span className="ml-auto text-xs text-textMuted">{fmtDate(r.data)}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            </>
           )}
         </div>
       </div>
@@ -785,13 +816,11 @@ export function StatsTab({ campeonatoId }: Props) {
         </div>
       )}
 
-      <AnimatePresence mode="wait">
-
         {/* ════════════════════════════════════════ */}
         {/* ABA: JOGADORES                          */}
         {/* ════════════════════════════════════════ */}
         {subTab === 'jogadores' && (
-          <motion.div key="jogadores" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-6">
+          <div key="jogadores" className="space-y-6">
 
             {/* Pódios */}
             <div>
@@ -812,58 +841,59 @@ export function StatsTab({ campeonatoId }: Props) {
               <div className="bg-surfaceElevated p-4 border-b border-border flex items-center gap-2">
                 <Trophy className="text-amber-400" size={17} />
                 <h3 className="font-bold text-lg">Ranking Geral</h3>
+                <span className="sm:hidden text-[11px] text-textMuted ml-auto">Deslize ➔</span>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto ios-scroll">
                 <table className="w-full text-sm text-left">
                   <thead className="text-textMuted bg-surfaceElevated uppercase text-xs font-semibold">
                     <tr>
-                      <th className="px-4 py-3 text-center w-10">#</th>
-                      <th className="px-4 py-3">Jogador</th>
-                      <SortableHeader campo="pontos"       label="PTS" ordenacao={ordenacao} onOrdenar={setOrdenacao} className="text-accentPrimary" />
-                      <SortableHeader campo="jogos"        label="J"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="hidden sm:table-cell" />
-                      <SortableHeader campo="vitorias"     label="V"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="hidden sm:table-cell text-green-400" />
-                      <SortableHeader campo="empates"      label="E"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="hidden sm:table-cell text-textMuted" />
-                      <SortableHeader campo="derrotas"     label="D"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="hidden sm:table-cell text-red-400" />
-                      <SortableHeader campo="gols"         label="G"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="hidden md:table-cell" />
-                      <SortableHeader campo="assistencias" label="A"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="hidden md:table-cell" />
-                      <SortableHeader campo="cartoes_amarelos" label={<div className="w-3 h-4 bg-yellow-400 rounded-sm mx-auto shadow-sm" />} ordenacao={ordenacao} onOrdenar={setOrdenacao} className="hidden md:table-cell" />
-                      <SortableHeader campo="cartoes_azuis"    label={<div className="w-3 h-4 bg-blue-500 rounded-sm mx-auto shadow-sm" />} ordenacao={ordenacao} onOrdenar={setOrdenacao} className="hidden md:table-cell" />
-                      <SortableHeader campo="cartoes_vermelhos" label={<div className="w-3 h-4 bg-red-500 rounded-sm mx-auto shadow-sm" />} ordenacao={ordenacao} onOrdenar={setOrdenacao} className="hidden md:table-cell" />
+                      <th className="px-2.5 py-3 sm:px-4 text-center w-10 whitespace-nowrap">#</th>
+                      <th className="px-2.5 py-3 sm:px-4 whitespace-nowrap">Jogador</th>
+                      <SortableHeader campo="pontos"       label="PTS" ordenacao={ordenacao} onOrdenar={setOrdenacao} className="text-accentPrimary px-2.5 sm:px-3 whitespace-nowrap" />
+                      <SortableHeader campo="jogos"        label="J"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="px-2.5 sm:px-3 whitespace-nowrap" />
+                      <SortableHeader campo="vitorias"     label="V"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="text-green-400 px-2.5 sm:px-3 whitespace-nowrap" />
+                      <SortableHeader campo="empates"      label="E"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="text-textMuted px-2.5 sm:px-3 whitespace-nowrap" />
+                      <SortableHeader campo="derrotas"     label="D"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="text-red-400 px-2.5 sm:px-3 whitespace-nowrap" />
+                      <SortableHeader campo="gols"         label="G"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="px-2.5 sm:px-3 whitespace-nowrap" />
+                      <SortableHeader campo="assistencias" label="A"   ordenacao={ordenacao} onOrdenar={setOrdenacao} className="px-2.5 sm:px-3 whitespace-nowrap" />
+                      <SortableHeader campo="cartoes_amarelos" label={<div className="w-3 h-4 bg-yellow-400 rounded-sm mx-auto shadow-sm" />} ordenacao={ordenacao} onOrdenar={setOrdenacao} className="px-2 whitespace-nowrap" />
+                      <SortableHeader campo="cartoes_azuis"    label={<div className="w-3 h-4 bg-blue-500 rounded-sm mx-auto shadow-sm" />} ordenacao={ordenacao} onOrdenar={setOrdenacao} className="px-2 whitespace-nowrap" />
+                      <SortableHeader campo="cartoes_vermelhos" label={<div className="w-3 h-4 bg-red-500 rounded-sm mx-auto shadow-sm" />} ordenacao={ordenacao} onOrdenar={setOrdenacao} className="px-2 whitespace-nowrap" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/50">
+                  <tbody className="divide-y divide-border/50 tabular-nums">
                     {rankingOrdenado.length === 0 ? (
-                      <tr><td colSpan={9} className="text-center text-textMuted py-10">Nenhum dado disponível</td></tr>
+                      <tr><td colSpan={12} className="text-center text-textMuted py-10">Nenhum dado disponível</td></tr>
                     ) : rankingOrdenado.map((j: any, idx: number) => (
                       <tr key={j.id} className={cn('hover:bg-white/5 transition-colors', idx < 3 && 'bg-amber-500/5')}>
-                        <td className="px-4 py-3 text-center">
+                        <td className="px-2.5 py-2.5 sm:px-4 sm:py-3 text-center whitespace-nowrap">
                           {idx === 0 ? <Crown size={15} className="text-amber-400 mx-auto" />
                            : idx === 1 ? <span className="text-gray-400 font-bold text-sm">2</span>
                            : idx === 2 ? <span className="text-amber-700 font-bold text-sm">3</span>
                            : <span className="text-textMuted text-xs">{idx + 1}</span>}
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
+                        <td className="px-2.5 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">
+                          <div className="flex items-center gap-2.5 sm:gap-3">
                             <Avatar src={j.foto_url} nome={j.nome} size={8} />
                             <div className="min-w-0">
-                              <p className="font-semibold truncate">{j.nome}</p>
-                              <p className="text-xs text-textMuted truncate">
+                              <p className="font-semibold truncate max-w-[125px] sm:max-w-none">{j.nome}</p>
+                              <p className="text-xs text-textMuted truncate max-w-[125px] sm:max-w-none">
                                 {j.time_nome}
                                 {j.joga_recuado && <span className="ml-1 text-purple-400">(rec.)</span>}
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className={cn('px-3 py-3 text-center font-black text-base', ordenacao === 'pontos' ? 'text-accentPrimary bg-accentPrimary/5' : 'text-accentPrimary')}>{j.pontos}</td>
-                        <td className="px-3 py-3 text-center hidden sm:table-cell text-textMuted">{j.jogos}</td>
-                        <td className={cn('px-3 py-3 text-center hidden sm:table-cell', ordenacao === 'vitorias' ? 'text-cyan-400 font-bold' : 'text-green-400')}>{j.vitorias}</td>
-                        <td className="px-3 py-3 text-center hidden sm:table-cell text-textMuted">{j.empates}</td>
-                        <td className="px-3 py-3 text-center hidden sm:table-cell text-red-400">{j.derrotas}</td>
-                        <td className={cn('px-3 py-3 text-center hidden md:table-cell', ordenacao === 'gols' ? 'text-cyan-400 font-black' : 'font-bold')}>{j.gols}</td>
-                        <td className={cn('px-3 py-3 text-center hidden md:table-cell', ordenacao === 'assistencias' ? 'text-cyan-400 font-bold' : '')}>{j.assistencias}</td>
-                        <td className="px-2 py-3 text-center hidden md:table-cell text-yellow-400 font-bold">{j.cartoes_amarelos > 0 ? j.cartoes_amarelos : '-'}</td>
-                        <td className="px-2 py-3 text-center hidden md:table-cell text-blue-400 font-bold">{j.cartoes_azuis > 0 ? j.cartoes_azuis : '-'}</td>
-                        <td className="px-2 py-3 text-center hidden md:table-cell text-red-400 font-bold">{j.cartoes_vermelhos > 0 ? j.cartoes_vermelhos : '-'}</td>
+                        <td className={cn('px-2.5 py-2.5 sm:px-3 sm:py-3 text-center font-black text-base whitespace-nowrap', ordenacao === 'pontos' ? 'text-accentPrimary bg-accentPrimary/5' : 'text-accentPrimary')}>{j.pontos}</td>
+                        <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center text-textMuted whitespace-nowrap">{j.jogos}</td>
+                        <td className={cn('px-2.5 py-2.5 sm:px-3 sm:py-3 text-center whitespace-nowrap', ordenacao === 'vitorias' ? 'text-cyan-400 font-bold' : 'text-green-400')}>{j.vitorias}</td>
+                        <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center text-textMuted whitespace-nowrap">{j.empates}</td>
+                        <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center text-red-400 whitespace-nowrap">{j.derrotas}</td>
+                        <td className={cn('px-2.5 py-2.5 sm:px-3 sm:py-3 text-center whitespace-nowrap', ordenacao === 'gols' ? 'text-cyan-400 font-black' : 'font-bold')}>{j.gols}</td>
+                        <td className={cn('px-2.5 py-2.5 sm:px-3 sm:py-3 text-center whitespace-nowrap', ordenacao === 'assistencias' ? 'text-cyan-400 font-bold' : '')}>{j.assistencias}</td>
+                        <td className="px-2 py-2.5 sm:py-3 text-center text-yellow-400 font-bold whitespace-nowrap">{j.cartoes_amarelos > 0 ? j.cartoes_amarelos : '-'}</td>
+                        <td className="px-2 py-2.5 sm:py-3 text-center text-blue-400 font-bold whitespace-nowrap">{j.cartoes_azuis > 0 ? j.cartoes_azuis : '-'}</td>
+                        <td className="px-2 py-2.5 sm:py-3 text-center text-red-400 font-bold whitespace-nowrap">{j.cartoes_vermelhos > 0 ? j.cartoes_vermelhos : '-'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -876,41 +906,42 @@ export function StatsTab({ campeonatoId }: Props) {
               <div className="bg-surfaceElevated px-4 py-3 border-b border-border flex items-center gap-2">
                 <Shield className="text-yellow-400" size={17} />
                 <h3 className="font-bold text-lg">Muralhas (Goleiros)</h3>
+                <span className="sm:hidden text-[11px] text-textMuted ml-auto">Deslize ➔</span>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto ios-scroll">
                 <table className="w-full text-sm text-left">
                   <thead className="text-textMuted bg-surfaceElevated uppercase text-xs">
                     <tr>
-                      <th className="px-4 py-3">Goleiro</th>
-                      <th className="px-3 py-3 text-center">J</th>
-                      <th className="px-3 py-3 text-center text-yellow-400">CS</th>
-                      <th className="px-3 py-3 text-center text-red-400">GS</th>
-                      <th className="px-3 py-3 text-center text-accentPrimary">Média</th>
-                      <th className="px-3 py-3 text-center text-amber-400">PTS</th>
-                      <th className="px-4 py-3 hidden lg:table-cell text-red-400">Algoz 😈</th>
-                      <th className="px-4 py-3 hidden lg:table-cell text-green-400">Vítima 😅</th>
+                      <th className="px-3 py-3 sm:px-4 whitespace-nowrap">Goleiro</th>
+                      <th className="px-2.5 py-3 sm:px-3 text-center whitespace-nowrap">J</th>
+                      <th className="px-2.5 py-3 sm:px-3 text-center text-yellow-400 whitespace-nowrap">CS</th>
+                      <th className="px-2.5 py-3 sm:px-3 text-center text-red-400 whitespace-nowrap">GS</th>
+                      <th className="px-2.5 py-3 sm:px-3 text-center text-accentPrimary whitespace-nowrap">Média</th>
+                      <th className="px-2.5 py-3 sm:px-3 text-center text-amber-400 whitespace-nowrap">PTS</th>
+                      <th className="px-3 py-3 sm:px-4 text-red-400 whitespace-nowrap">Algoz 😈</th>
+                      <th className="px-3 py-3 sm:px-4 text-green-400 whitespace-nowrap">Vítima 😅</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/50">
+                  <tbody className="divide-y divide-border/50 tabular-nums">
                     {goleiros.length === 0 ? (
                       <tr><td colSpan={8} className="text-center text-textMuted py-8">Nenhum goleiro registrado</td></tr>
                     ) : goleiros.map((g: any) => (
                       <tr key={g.id} className="hover:bg-white/5">
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">
                           <div className="flex items-center gap-2">
                             <Avatar src={g.foto_url} nome={g.nome} size={7} />
                             <div><p className="font-semibold leading-tight">{g.nome}</p><p className="text-xs text-textMuted">{g.time_nome}</p></div>
                           </div>
                         </td>
-                        <td className="px-3 py-3 text-center text-textMuted">{g.jogos}</td>
-                        <td className="px-3 py-3 text-center text-yellow-400 font-bold">{g.clean_sheets}</td>
-                        <td className="px-3 py-3 text-center text-red-400">{g.gols_sofridos}</td>
-                        <td className="px-3 py-3 text-center font-bold text-accentPrimary">{g.media_gols ?? '-'}</td>
-                        <td className="px-3 py-3 text-center font-black text-amber-400">{g.pontos ?? 0}</td>
-                        <td className="px-4 py-3 hidden lg:table-cell">
+                        <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center text-textMuted whitespace-nowrap">{g.jogos}</td>
+                        <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center text-yellow-400 font-bold whitespace-nowrap">{g.clean_sheets}</td>
+                        <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center text-red-400 whitespace-nowrap">{g.gols_sofridos}</td>
+                        <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center font-bold text-accentPrimary whitespace-nowrap">{g.media_gols ?? '-'}</td>
+                        <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center font-black text-amber-400 whitespace-nowrap">{g.pontos ?? 0}</td>
+                        <td className="px-3 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">
                           {g.algoz ? <div className="flex items-center gap-2"><Avatar src={g.algoz.foto_url} nome={g.algoz.nome} size={6} /><div><p className="text-xs font-semibold">{g.algoz.nome}</p><p className="text-xs text-red-400">{g.algoz.total_gols} gols</p></div></div> : <span className="text-textMuted text-xs">—</span>}
                         </td>
-                        <td className="px-4 py-3 hidden lg:table-cell">
+                        <td className="px-3 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">
                           {g.vitima ? <div className="flex items-center gap-2"><Avatar src={g.vitima.foto_url} nome={g.vitima.nome} size={6} /><div><p className="text-xs font-semibold">{g.vitima.nome}</p><p className="text-xs text-green-400">{g.vitima.total_gols} gols</p></div></div> : <span className="text-textMuted text-xs">—</span>}
                         </td>
                       </tr>
@@ -926,43 +957,44 @@ export function StatsTab({ campeonatoId }: Props) {
                 <div className="bg-surfaceElevated px-4 py-3 border-b border-border flex items-center gap-2">
                   <ShieldCheck className="text-cyan-400" size={17} />
                   <h3 className="font-bold text-lg">Muralhas de Linha (Zagueiros)</h3>
-                  <span className="ml-auto text-xs text-textMuted">partidas sem sofrer gol</span>
+                  <span className="ml-auto text-xs text-textMuted hidden sm:inline">partidas sem sofrer gol</span>
+                  <span className="ml-auto text-[11px] text-textMuted sm:hidden">Deslize ➔</span>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto ios-scroll">
                   <table className="w-full text-sm text-left">
                     <thead className="text-textMuted bg-surfaceElevated uppercase text-xs">
                       <tr>
-                        <th className="px-4 py-3">Jogador</th>
-                        <th className="px-3 py-3 text-center hidden sm:table-cell">Time</th>
-                        <th className="px-3 py-3 text-center">J</th>
-                        <th className="px-3 py-3 text-center text-yellow-300">CS</th>
-                        <th className="px-3 py-3 text-center text-green-400">V</th>
-                        <th className="px-3 py-3 text-center text-textMuted hidden sm:table-cell">E</th>
-                        <th className="px-3 py-3 text-center text-red-400 hidden sm:table-cell">D</th>
-                        <th className="px-3 py-3 text-center text-amber-400">PTS</th>
+                        <th className="px-3 py-3 sm:px-4 whitespace-nowrap">Jogador</th>
+                        <th className="px-2.5 py-3 sm:px-3 text-center whitespace-nowrap">Time</th>
+                        <th className="px-2.5 py-3 sm:px-3 text-center whitespace-nowrap">J</th>
+                        <th className="px-2.5 py-3 sm:px-3 text-center text-yellow-300 whitespace-nowrap">CS</th>
+                        <th className="px-2.5 py-3 sm:px-3 text-center text-green-400 whitespace-nowrap">V</th>
+                        <th className="px-2.5 py-3 sm:px-3 text-center text-textMuted whitespace-nowrap">E</th>
+                        <th className="px-2.5 py-3 sm:px-3 text-center text-red-400 whitespace-nowrap">D</th>
+                        <th className="px-2.5 py-3 sm:px-3 text-center text-amber-400 whitespace-nowrap">PTS</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border/50">
+                    <tbody className="divide-y divide-border/50 tabular-nums">
                       {zagueiros.map((z: any, idx: number) => (
                         <tr key={z.id} className={cn('hover:bg-white/5 transition-colors', idx === 0 && 'bg-cyan-500/5')}>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">
                             <div className="flex items-center gap-2">
                               <Avatar src={z.foto_url} nome={z.nome} size={7} />
                               <div>
                                 <p className="font-semibold leading-tight">{z.nome}</p>
-                                <p className="text-xs text-textMuted">{z.time_nome}</p>
+                                <p className="text-xs text-textMuted sm:hidden">{z.time_nome}</p>
                               </div>
                             </div>
                           </td>
-                          <td className="px-3 py-3 text-center hidden sm:table-cell">
+                          <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center whitespace-nowrap">
                             <span className="text-xs text-textMuted">{z.time_nome}</span>
                           </td>
-                          <td className="px-3 py-3 text-center text-textMuted">{z.jogos}</td>
-                          <td className="px-3 py-3 text-center font-black text-yellow-300">{z.clean_sheets}</td>
-                          <td className="px-3 py-3 text-center text-green-400 font-bold">{z.vitorias}</td>
-                          <td className="px-3 py-3 text-center text-textMuted hidden sm:table-cell">{z.empates}</td>
-                          <td className="px-3 py-3 text-center text-red-400 hidden sm:table-cell">{z.derrotas}</td>
-                          <td className="px-3 py-3 text-center font-black text-amber-400">{z.pontos}</td>
+                          <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center text-textMuted whitespace-nowrap">{z.jogos}</td>
+                          <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center font-black text-yellow-300 whitespace-nowrap">{z.clean_sheets}</td>
+                          <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center text-green-400 font-bold whitespace-nowrap">{z.vitorias}</td>
+                          <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center text-textMuted whitespace-nowrap">{z.empates}</td>
+                          <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center text-red-400 whitespace-nowrap">{z.derrotas}</td>
+                          <td className="px-2.5 py-2.5 sm:px-3 sm:py-3 text-center font-black text-amber-400 whitespace-nowrap">{z.pontos}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -971,14 +1003,14 @@ export function StatsTab({ campeonatoId }: Props) {
               </Card>
             )}
 
-          </motion.div>
+          </div>
         )}
 
         {/* ════════════════════════════════════════ */}
         {/* ABA: TIMES — uma aba por time           */}
         {/* ════════════════════════════════════════ */}
         {subTab === 'times' && (
-          <motion.div key="times" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-5">
+          <div key="times" className="space-y-5">
             {timesUnicos.length === 0 ? (
               <div className="flex flex-col items-center justify-center text-textMuted py-16 border border-dashed border-border rounded-2xl">
                 <Swords size={40} className="opacity-20 mb-3" />
@@ -987,7 +1019,7 @@ export function StatsTab({ campeonatoId }: Props) {
             ) : (
               <>
                 {/* Seletor de times */}
-                <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+                <div className="flex gap-2 overflow-x-auto ios-scroll pb-2 scrollbar-hide">
                   {timesUnicos.map((t: any) => {
                     const ativo = Number(t.id) === (timeAtivoId ?? Number(timesUnicos[0]?.id));
                     return (
@@ -1022,10 +1054,8 @@ export function StatsTab({ campeonatoId }: Props) {
                 )}
               </>
             )}
-          </motion.div>
+          </div>
         )}
-
-      </AnimatePresence>
     </div>
   );
 }

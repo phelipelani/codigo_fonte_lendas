@@ -379,7 +379,7 @@ export const RachaoPartidaReviewModal: React.FC<Props> = ({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="bg-[#111722] border-2 border-[#273244] sm:max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden shadow-2xl">
+        <DialogContent className="bg-[#111722] border-2 border-[#273244] sm:max-w-4xl max-h-[92dvh] flex flex-col p-0 overflow-hidden shadow-2xl">
           {/* Header com Placar e Times */}
           <div className="p-6 border-b border-[#273244] bg-[#161F2E]/80">
             <DialogHeader className="space-y-1 text-center">

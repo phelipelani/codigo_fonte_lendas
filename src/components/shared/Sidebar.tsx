@@ -83,6 +83,15 @@ export const Sidebar = () => {
 
   return (
     <>
+      {/* Backdrop escuro clicável no mobile */}
+      {isSidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-[1045] bg-black/70 backdrop-blur-sm lg:hidden"
+          aria-hidden="true"
+        />
+      )}
+
       {/* BOTÃO HAMBURGUER – MOBILE (oculto, agora usa BottomNav) */}
       {/* Mantemos apenas como fallback quando sidebar está aberta para fechar */}
       {isSidebarOpen && (
@@ -90,7 +99,7 @@ export const Sidebar = () => {
           onClick={() => setSidebarOpen(false)}
           aria-label="Fechar menu"
           className={cn(
-            "fixed top-4 left-4 z-[1100] rounded-xl p-2.5 transition-all duration-200",
+            "fixed top-[calc(1rem+env(safe-area-inset-top,0px))] left-4 z-[1100] rounded-xl p-2.5 transition-all duration-200",
             "bg-[#080B12]/90 backdrop-blur-md shadow-xl border border-brandBorder",
             "hover:bg-[#111722] hover:border-brandPink/40 hover:shadow-2xl",
             "active:scale-95 lg:hidden"
@@ -119,10 +128,10 @@ export const Sidebar = () => {
       {/* SIDEBAR */}
       <motion.nav
         className={cn(
-          "fixed top-0 left-0 z-[1050] flex h-full max-h-screen flex-col",
+          "fixed top-0 left-0 z-[1050] flex h-[100dvh] max-h-[100dvh] flex-col",
           "bg-[#080B12]/95 backdrop-blur-xl border-r border-[#273244]",
           "text-[#9AA7B8] shadow-2xl transition-all duration-300 ease-in-out",
-          "overflow-hidden",
+          "overflow-hidden safe-area-top safe-area-bottom transform-gpu",
           isSidebarOpen ? "left-0 w-[280px]" : "-left-full w-[280px]",
           "lg:left-0 lg:shadow-none",
           isSidebarCollapsed ? "lg:w-[80px]" : "lg:w-[280px]"
@@ -131,7 +140,7 @@ export const Sidebar = () => {
         {/* Linha brilhante no topo */}
         <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#FF087F]/50 to-transparent" />
 
-        <div className="flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar py-3 px-3">
+        <div className="flex flex-col h-full overflow-y-auto overflow-x-hidden ios-scroll custom-scrollbar py-3 px-3">
           
           {/* HEADER */}
           <div className="flex-shrink-0 mb-3">

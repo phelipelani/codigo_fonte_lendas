@@ -177,17 +177,18 @@ export const CampeonatoPartidaLivePage: React.FC = () => {
         rodadaId: rId,
         isActive: true,
         timeA: bruto,
-        ...(jaIniciada ? { eventos: [], tempoAcumulado: 0, timestampInicio: null, isRunning: false } : {}),
+        ...(jaIniciada ? { eventos: [], accumulatedTime: 0, startTime: null, isRunning: false } : {}),
       });
     } else {
       usePartidaLiveStore.setState({
         rodadaId: rId,
         isActive: true,
         timeB: bruto,
-        ...(jaIniciada ? { eventos: [], tempoAcumulado: 0, timestampInicio: null, isRunning: false } : {}),
+        ...(jaIniciada ? { eventos: [], accumulatedTime: 0, startTime: null, isRunning: false } : {}),
       });
     }
     if (jaIniciada) {
+      setSegundosDisplay(0);
       toast.info('Partida reiniciada com o novo time.');
     }
   };
@@ -199,32 +200,24 @@ export const CampeonatoPartidaLivePage: React.FC = () => {
       usePartidaLiveStore.setState({
         timeA: null,
         goleiroA: null,
-        ...(jaIniciada ? { eventos: [], tempoAcumulado: 0, timestampInicio: null, isRunning: false } : {}),
+        ...(jaIniciada ? { eventos: [], accumulatedTime: 0, startTime: null, isRunning: false } : {}),
       });
     } else {
       usePartidaLiveStore.setState({
         timeB: null,
         goleiroB: null,
-        ...(jaIniciada ? { eventos: [], tempoAcumulado: 0, timestampInicio: null, isRunning: false } : {}),
+        ...(jaIniciada ? { eventos: [], accumulatedTime: 0, startTime: null, isRunning: false } : {}),
       });
     }
     if (jaIniciada) {
+      setSegundosDisplay(0);
       toast.info('Partida reiniciada para troca de time.');
     }
   };
 
   const handleCancelarPartida = () => {
-    usePartidaLiveStore.setState({
-      timeA: null,
-      timeB: null,
-      goleiroA: null,
-      goleiroB: null,
-      eventos: [],
-      tempoAcumulado: 0,
-      timestampInicio: null,
-      isRunning: false,
-      isActive: false,
-    });
+    store.finalizarPartida();
+    setSegundosDisplay(0);
     toast.info('Partida cancelada. Selecione os times novamente.');
   };
 
@@ -453,12 +446,11 @@ export const CampeonatoPartidaLivePage: React.FC = () => {
 
   const handleEncerrarRodada = async () => {
     try {
-      await finalizarRodadaMutation.mutateAsync(rId);
+      await finalizarRodadaMutation.mutateAsync({ rodadaId: rId });
       store.finalizarPartida();
-      toast.success('Rodada encerrada com sucesso!');
       navigate(`/campeonatos/${cId}`);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Erro ao encerrar rodada.');
+    } catch {
+      // Toast de erro já exibido pelo hook useFinalizarRodada
     }
   };
 

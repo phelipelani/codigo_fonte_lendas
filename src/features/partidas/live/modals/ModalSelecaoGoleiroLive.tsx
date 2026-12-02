@@ -48,7 +48,7 @@ export const ModalSelecaoGoleiroLive: React.FC<Props> = ({
           </div>
         </DialogHeader>
 
-        <div className="p-3 sm:p-4 space-y-2 overflow-y-auto flex-1 min-h-0">
+        <div className="p-3 sm:p-4 space-y-2 overflow-y-auto ios-scroll flex-1 min-h-0">
           {goleirosDisponiveis.length === 0 ? (
             <p className="text-center text-sm text-[#9AA7B8] py-8">
               Nenhum goleiro cadastrado/disponível.

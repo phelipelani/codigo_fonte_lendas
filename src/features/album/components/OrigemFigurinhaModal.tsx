@@ -83,7 +83,7 @@ export const OrigemFigurinhaModal: React.FC<Props> = ({
         </button>
 
         {/* Todo o conteúdo rola */}
-        <div className="max-h-[92vh] overflow-y-auto">
+        <div className="max-h-[92dvh] overflow-y-auto ios-scroll safe-area-bottom">
 
           {/* ====================================================
               TOPO — área "print-friendly" para screenshot / redes sociais

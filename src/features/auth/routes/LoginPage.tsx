@@ -3,17 +3,18 @@ import React from 'react'
 import { motion } from 'framer-motion'
 import { LoginForm } from '../components/LoginForm'
 
-import bgImage from '@/assets/futlendas_bg.png'
-import logoOficial from '@/assets/logo_oficial_transparente.png'
+import bgImage from '@/assets/futlendas_bg.webp'
+import logoOficial from '@/assets/logo_oficial_transparente.webp'
 
 export function LoginPage() {
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden flex flex-col justify-between items-center text-white selection:bg-[#FF087F] selection:text-white px-4 py-6 sm:py-8">
-      {/* Background Cinematográfico Oficial (futlendas_login_background_mobile_com_placas.png) */}
-      <div className="pointer-events-none fixed inset-0 -z-20 h-full w-full overflow-hidden select-none">
+    <div className="relative min-h-dvh-screen safe-area-top safe-area-bottom w-full overflow-x-hidden flex flex-col justify-between items-center text-white selection:bg-[#FF087F] selection:text-white px-4 py-6 sm:py-8">
+      {/* Background Cinematográfico Oficial Otimizado em WebP */}
+      <div className="pointer-events-none fixed inset-0 -z-20 h-full w-full overflow-hidden select-none transform-gpu">
         <img
           src={bgImage}
           alt="FutLendas Background"
+          decoding="async"
           className="h-full w-full object-cover object-center"
         />
       </div>

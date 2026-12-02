@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/api';
 import { useAuthStore } from '@/store/useAuthStore';
 import { cn } from '@/lib/utils';
+import { copyToClipboard } from '@/lib/iosUtils';
 import { toast } from 'sonner';
 import {
   Trophy, Users, Shield, ChevronRight, X, Check,
@@ -196,14 +197,26 @@ function DetalheLiga({ ligaId, onVoltar }: { ligaId: number; onVoltar: () => voi
   }, [usuariosDisp, buscaMembro]);
 
   const { data: liga, isLoading } = useQuery({ queryKey: ['cartolendas', 'liga', ligaId], queryFn: async () => (await api.get(`/cartolendas/ligas/${ligaId}`)).data });
-  const copiarCodigo = useCallback(() => { if (liga?.codigo_convite) { navigator.clipboard.writeText(liga.codigo_convite); toast.success('Codigo copiado!'); } }, [liga?.codigo_convite]);
+  const copiarCodigo = useCallback(async () => {
+    if (liga?.codigo_convite) {
+      const ok = await copyToClipboard(liga.codigo_convite);
+      if (ok) toast.success('Código copiado!');
+      else toast.error('Não foi possível copiar automaticamente.');
+    }
+  }, [liga?.codigo_convite]);
   const compartilharConvite = useCallback(async () => {
     if (!liga?.codigo_convite) return;
     const texto = `Entra na minha liga "${liga.nome}" no Cartolendas!\n\nCodigo: ${liga.codigo_convite}\n\nAcesse o Futlendas e entre com esse codigo!`;
     if (navigator.share) {
       try { await navigator.share({ title: `Convite Cartolendas - ${liga.nome}`, text: texto }); }
-      catch { navigator.clipboard.writeText(texto); toast.success('Convite copiado!'); }
-    } else { navigator.clipboard.writeText(texto); toast.success('Convite copiado para a area de transferencia!'); }
+      catch {
+        const ok = await copyToClipboard(texto);
+        if (ok) toast.success('Convite copiado!');
+      }
+    } else {
+      const ok = await copyToClipboard(texto);
+      if (ok) toast.success('Convite copiado para a área de transferência!');
+    }
   }, [liga?.codigo_convite, liga?.nome]);
   const sairLiga = useCallback(async () => { try { await api.delete(`/cartolendas/ligas/${ligaId}/sair`); toast.success('Saiu da liga'); qc.invalidateQueries({ queryKey: ['cartolendas', 'ligas'] }); onVoltar(); } catch { toast.error('Erro ao sair'); } }, [ligaId, qc, onVoltar]);
   const finalizarLiga = useCallback(async () => { 

@@ -51,7 +51,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+    <div className="relative flex min-h-dvh-screen safe-area-top safe-area-bottom items-center justify-center overflow-hidden p-4">
       <AnimatedBackground
         variant="auth"
         showWaves={true}

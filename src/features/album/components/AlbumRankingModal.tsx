@@ -60,7 +60,7 @@ export const AlbumRankingModal: React.FC<Props> = ({ isOpen, onClose }) => {
           </div>
 
           {/* Body */}
-          <div className="max-h-[60vh] overflow-y-auto p-2 sm:p-4 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10">
+          <div className="max-h-[60dvh] overflow-y-auto ios-scroll p-2 sm:p-4 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10">
             {isLoading ? (
               <div className="flex flex-col items-center justify-center py-12">
                 <Loader2 className="h-8 w-8 animate-spin text-yellow-400" />

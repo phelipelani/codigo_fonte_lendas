@@ -91,7 +91,7 @@ export const LoginForm: React.FC<LoginFormProps> = () => {
               type="text"
               placeholder="seu.email@exemplo.com ou usuário"
               autoComplete="username"
-              className={`w-full h-11 sm:h-12 pl-10 pr-4 rounded-xl bg-[#090d16]/85 border text-sm text-white placeholder:text-slate-500 transition-all outline-none ${
+              className={`w-full h-11 sm:h-12 pl-10 pr-4 rounded-xl bg-[#090d16]/85 border text-base sm:text-sm text-white placeholder:text-slate-500 transition-all outline-none ${
                 errors.login
                   ? 'border-red-500/70 focus:border-red-500 focus:ring-1 focus:ring-red-500/30'
                   : 'border-slate-700/60 hover:border-slate-600 focus:border-[#FF087F] focus:ring-1 focus:ring-[#FF087F]/40'
@@ -132,7 +132,7 @@ export const LoginForm: React.FC<LoginFormProps> = () => {
               type={showPassword ? 'text' : 'password'}
               placeholder="••••••••"
               autoComplete="current-password"
-              className={`w-full h-11 sm:h-12 pl-10 pr-11 rounded-xl bg-[#090d16]/85 border text-sm text-white placeholder:text-slate-500 transition-all outline-none ${
+              className={`w-full h-11 sm:h-12 pl-10 pr-11 rounded-xl bg-[#090d16]/85 border text-base sm:text-sm text-white placeholder:text-slate-500 transition-all outline-none ${
                 errors.password
                   ? 'border-red-500/70 focus:border-red-500 focus:ring-1 focus:ring-red-500/30'
                   : 'border-slate-700/60 hover:border-slate-600 focus:border-[#FF087F] focus:ring-1 focus:ring-[#FF087F]/40'

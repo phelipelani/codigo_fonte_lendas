@@ -22,6 +22,7 @@ import { TimesFiltersBar, StatusFilter, OrderFilter } from '../components/TimesF
 import { useAuth } from '@/hooks/useAuth';
 import { JogadorPhotoUpload } from '@/features/jogadores/components/JogadorPhotoUpload_S3';
 import { Time } from '@/@types';
+import { parseApiDate, getApiDateTimestamp } from '@/lib/utils';
 
 export function TimesPage() {
   const { isAdmin } = useAuth();
@@ -58,7 +59,8 @@ export function TimesPage() {
     setEditingTime(time);
     setFormName(time.nome);
     setFormLogo(time.logo_url || '');
-    const dataValida = time.criadoEm ? new Date(time.criadoEm).toISOString().split('T')[0] : '';
+    const parsedDate = parseApiDate(time.criadoEm);
+    const dataValida = parsedDate ? parsedDate.toISOString().split('T')[0] : '';
     setFormData(dataValida);
     setFormOpen(true);
   };
@@ -155,8 +157,8 @@ export function TimesPage() {
         return titB - titA;
       }
       if (orderFilter === 'mais_recentes') {
-        const dateA = a.criadoEm ? new Date(a.criadoEm).getTime() : 0;
-        const dateB = b.criadoEm ? new Date(b.criadoEm).getTime() : 0;
+        const dateA = getApiDateTimestamp(a.criadoEm);
+        const dateB = getApiDateTimestamp(b.criadoEm);
         return dateB - dateA;
       }
       return 0;

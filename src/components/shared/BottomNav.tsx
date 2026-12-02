@@ -5,6 +5,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ClipboardList, Wallet, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { isLiveMatchPath } from '@/lib/iosUtils';
 import { useAppStore } from '@/store/useAppStore';
 
 // Ícones oficiais
@@ -29,12 +30,7 @@ const BottomNav = React.memo(function BottomNav() {
   const { isMoreMenuOpen, setMoreMenuOpen } = useAppStore();
 
   // Oculta a barra inferior nas telas de partidas ao vivo para liberar espaço total no celular
-  const isLiveMatchRoute =
-    /^\/(rachoes|campeonatos)\/[^/]+\/(rodadas\/[^/]+\/)?partidas(\/|$)/.test(location.pathname) ||
-    /^\/ligas\/[^/]+\/rodadas\/[^/]+\/partidas(\/|$)/.test(location.pathname) ||
-    /^\/campeonatos\/[^/]+\/partida\/[^/]+(\/|$)/.test(location.pathname);
-
-  if (isLiveMatchRoute) {
+  if (isLiveMatchPath(location.pathname)) {
     return null;
   }
 
@@ -84,7 +80,7 @@ const BottomNav = React.memo(function BottomNav() {
         'fixed bottom-0 left-0 right-0 z-[1060] lg:hidden',
         'border-t border-[#273244]',
         'bg-[#080B12]/95 backdrop-blur-xl',
-        'safe-area-bottom',
+        'safe-area-bottom safe-area-x transform-gpu',
       )}
     >
       <div className="flex items-stretch justify-around h-16 max-w-lg mx-auto px-1">
@@ -96,7 +92,7 @@ const BottomNav = React.memo(function BottomNav() {
                 key={tab.id}
                 onClick={() => setMoreMenuOpen(!isMoreMenuOpen)}
                 aria-label="Abrir mais opções"
-                className="relative flex flex-col items-center justify-center flex-1 min-w-0 py-1 group outline-none"
+                className="relative flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] py-1 group outline-none"
               >
                 {/* Indicador ativo */}
                 {isActive && (
@@ -154,7 +150,7 @@ const BottomNav = React.memo(function BottomNav() {
               to={tab.to!}
               end={tab.end}
               onClick={() => isMoreMenuOpen && setMoreMenuOpen(false)}
-              className="relative flex flex-col items-center justify-center flex-1 min-w-0 py-1 group"
+              className="relative flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] py-1 group"
             >
               {/* Indicador ativo */}
               {isActive && (
@@ -202,13 +198,6 @@ const BottomNav = React.memo(function BottomNav() {
           );
         })}
       </div>
-
-      {/* Safe area para dispositivos com barra inferior */}
-      <style>{`
-        .safe-area-bottom {
-          padding-bottom: env(safe-area-inset-bottom, 0px);
-        }
-      `}</style>
     </nav>
   );
 });

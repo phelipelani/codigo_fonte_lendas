@@ -76,7 +76,7 @@ export const ModalAssistenciaLive: React.FC<Props> = ({
         </div>
 
         {/* Lista de opções: Jogada Individual + Jogadores elegíveis */}
-        <div className="px-3.5 py-1.5 space-y-1.5 overflow-y-auto flex-1 min-h-0">
+        <div className="px-3.5 py-1.5 space-y-1.5 overflow-y-auto ios-scroll flex-1 min-h-0">
           <button
             type="button"
             onClick={() => setSelectedAssist('none')}

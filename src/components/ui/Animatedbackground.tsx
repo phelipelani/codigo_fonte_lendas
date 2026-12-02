@@ -1,7 +1,7 @@
 // Arquivo: src/components/ui/AnimatedBackground.tsx
 import React from 'react';
-import bgDesktop from '@/assets/app_bg_desktop.png';
-import bgMobile from '@/assets/app_bg_mobile.png';
+import bgDesktop from '@/assets/app_bg_desktop.webp';
+import bgMobile from '@/assets/app_bg_mobile.webp';
 
 interface AnimatedBackgroundProps {
   variant?: 'default' | 'auth' | 'dark';
@@ -24,19 +24,20 @@ export function AnimatedBackground({
       : 'from-[#060a12]/78 via-[#070d18]/70 to-[#060a12]/82';
 
   return (
-    <div className="fixed inset-0 -z-10 overflow-hidden select-none pointer-events-none" aria-hidden="true">
-      {/* Imagem de Fundo Responsiva (Mobile: background_mobile.png | Desktop >= 768px: background_desktop.png) */}
+    <div className="fixed inset-0 -z-10 overflow-hidden select-none pointer-events-none transform-gpu" aria-hidden="true">
+      {/* Imagem de Fundo Responsiva Otimizada (WebP para menor uso de memória GPU no iOS) */}
       <picture className="absolute inset-0 h-full w-full">
         <source media="(min-width: 768px)" srcSet={bgDesktop} />
         <img
           src={bgMobile}
           alt="FutLendas App Background"
+          decoding="async"
           className="h-full w-full object-cover object-center"
         />
       </picture>
 
       {/* Camada de Contraste e Atmosfera Futurista para Legibilidade do Conteúdo */}
-      <div className={`absolute inset-0 bg-gradient-to-b ${overlayClass} backdrop-blur-[1px]`} />
+      <div className={`absolute inset-0 bg-gradient-to-b ${overlayClass}`} />
     </div>
   );
 }

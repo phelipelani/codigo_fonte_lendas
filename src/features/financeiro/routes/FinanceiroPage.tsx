@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
+import { parseApiDate } from '@/lib/utils';
 import {
   Wallet, Link2, Link2Off, RefreshCw,
   TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight,
@@ -19,8 +20,9 @@ const BRL = (v: number) =>
   v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 const fmtData = (iso: string | null | undefined) => {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleString('pt-BR', {
+  const dt = parseApiDate(iso);
+  if (!dt) return '—';
+  return dt.toLocaleString('pt-BR', {
     day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });

@@ -44,7 +44,7 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-50 min-w-[12rem] overflow-hidden rounded-xl border border-brandBorder",
+        "relative z-[1200] max-h-80 min-w-[12rem] overflow-y-auto overflow-x-hidden rounded-xl border border-brandBorder",
         "bg-surfaceElevated/95 backdrop-blur-md text-textPrimary shadow-2xl font-sans",
         "data-[state=open]:animate-in data-[state=closed]:animate-out",
         "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",

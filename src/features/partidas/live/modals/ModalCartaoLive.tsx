@@ -130,7 +130,7 @@ export const ModalCartaoLive: React.FC<Props> = ({
         </div>
 
         {/* Lista de Jogadores */}
-        <div className="px-4 pb-3 space-y-2 overflow-y-auto flex-1 min-h-0">
+        <div className="px-4 pb-3 space-y-2 overflow-y-auto ios-scroll flex-1 min-h-0">
           {playersList.map((player) => {
             const isSelected = player.id === selectedPlayerId;
             const isGk = ['goleiro', 'gk', 'gol'].includes((player.posicao || '').toLowerCase());

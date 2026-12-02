@@ -128,7 +128,7 @@ export function PlayerSelectionSheet({
           </div>
 
           {/* Grid de Jogadores */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 max-h-[50vh] overflow-y-auto pr-2 pb-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 max-h-[50dvh] overflow-y-auto ios-scroll pr-2 pb-4">
             {filteredJogadores.map((j) => (
               <motion.button
                 key={j.id}

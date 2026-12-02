@@ -84,7 +84,7 @@ export const AtivarContaPage = () => {
   // Loading state
   if (isLoading) {
     return (
-      <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+      <div className="relative flex min-h-dvh-screen safe-area-top safe-area-bottom items-center justify-center overflow-hidden p-4">
         <AnimatedBackground showWaves={true} showCircles={true} intensity="low" />
         <motion.div 
           initial={{ opacity: 0, scale: 0.9 }}
@@ -108,7 +108,7 @@ export const AtivarContaPage = () => {
   // Error state
   if (isError || !conviteData) {
     return (
-      <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+      <div className="relative flex min-h-dvh-screen safe-area-top safe-area-bottom items-center justify-center overflow-hidden p-4">
         <AnimatedBackground showWaves={true} showCircles={true} intensity="low" />
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -148,7 +148,7 @@ export const AtivarContaPage = () => {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+    <div className="relative flex min-h-dvh-screen safe-area-top safe-area-bottom items-center justify-center overflow-hidden p-4">
       {/* Background Animado */}
       <AnimatedBackground 
         showWaves={true}

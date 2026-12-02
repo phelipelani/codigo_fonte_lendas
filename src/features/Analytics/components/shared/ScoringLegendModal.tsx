@@ -140,7 +140,7 @@ export const ScoringLegendModal: React.FC = () => {
               </div>
 
               {/* Categorias e Regras */}
-              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+              <div className="space-y-4 max-h-[60dvh] overflow-y-auto ios-scroll pr-1">
                 {legendCategories.map((cat, idx) => (
                   <div
                     key={idx}

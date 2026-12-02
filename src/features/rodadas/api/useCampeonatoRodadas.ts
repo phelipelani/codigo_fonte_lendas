@@ -165,15 +165,20 @@ export function useSalvarPartidaCampeonato() {
 export function useFinalizarRodada() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ rodadaId }: { rodadaId: number }) => {
+    mutationFn: async (input: number | { rodadaId: number }) => {
+      const rodadaId = typeof input === 'number' ? input : input?.rodadaId;
+      if (!rodadaId || Number.isNaN(Number(rodadaId))) {
+        throw new Error('ID da rodada inválido para encerramento.');
+      }
       const res = await api.post(`/rodadas/${rodadaId}/finalizar`);
       return res.data;
     },
     onSuccess: (_, variables) => {
-      const rodadaId = Number(variables.rodadaId);
+      const rodadaId = Number(typeof variables === 'number' ? variables : variables.rodadaId);
       
       queryClient.invalidateQueries({ queryKey: ['rodadas'] });
       queryClient.invalidateQueries({ queryKey: ['campeonatos'] }); 
+      queryClient.invalidateQueries({ queryKey: ['campeonato'] });
       queryClient.invalidateQueries({ queryKey: ['rodada', rodadaId] });
       queryClient.invalidateQueries({ queryKey: ['rodada', rodadaId, 'elenco'] });
       

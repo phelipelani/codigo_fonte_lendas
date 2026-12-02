@@ -24,7 +24,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           type={type}
           id={id}
           className={cn(
-            "flex h-12 w-full rounded-xl border bg-[#111722]/90 px-4 py-3 text-sm sm:text-base text-textPrimary placeholder:text-brandMuted font-sans",
+            "flex h-12 w-full rounded-xl border bg-[#111722]/90 px-4 py-3 text-base sm:text-base text-textPrimary placeholder:text-brandMuted font-sans",
             "transition-all duration-200 outline-none",
             leftIcon ? "pl-11" : "pl-4",
             error

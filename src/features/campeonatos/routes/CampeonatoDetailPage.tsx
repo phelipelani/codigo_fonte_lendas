@@ -55,7 +55,7 @@ function ehLiga(formato: string | undefined): boolean {
 const TabelaClassificacao = memo(({ campeonatoId, showFilter = true }: { campeonatoId: number; showFilter?: boolean }) => {
   const [rodadaFiltro, setRodadaFiltro] = useState<string>("all");
   const { data: rodadas } = useRodadasDoCampeonato(campeonatoId);
-  const { data: tabela, isLoading } = useQuery({
+  const { data: tabela, isLoading, isError, refetch } = useQuery({
     queryKey: ['campeonato', campeonatoId, 'classificacao', rodadaFiltro],
     queryFn: async () => {
       const params: any = {};
@@ -71,13 +71,29 @@ const TabelaClassificacao = memo(({ campeonatoId, showFilter = true }: { campeon
 
   if (isLoading) return <Skeleton className="h-64 w-full rounded-lg" />;
 
+  if (isError) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 py-10 px-4 text-center text-textMuted bg-surface/50 rounded-lg border border-border">
+        <AlertTriangle className="h-10 w-10 text-amber-400 opacity-80" />
+        <p className="text-sm font-medium text-textPrimary">Não foi possível carregar a classificação.</p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="px-4 py-2 min-h-[40px] rounded-lg bg-accentPrimary/20 border border-accentPrimary/40 text-accentPrimary text-xs font-bold uppercase tracking-wider active:scale-95 transition-transform"
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {showFilter && rodadasOrdenadas.length > 0 && (
         <div className="flex items-center justify-end gap-2">
-          <Filter size={16} className="text-textMuted" />
+          <Filter size={16} className="text-textMuted shrink-0" />
           <Select value={rodadaFiltro} onValueChange={setRodadaFiltro}>
-            <SelectTrigger className="w-[200px] h-8 text-xs bg-surface border-border"><SelectValue placeholder="Filtrar" /></SelectTrigger>
+            <SelectTrigger className="w-[210px] min-h-[38px] h-9 text-xs whitespace-nowrap bg-surface border-border"><SelectValue placeholder="Filtrar" /></SelectTrigger>
             <SelectContent className="max-h-[15rem]">
               <SelectItem value="all">Classificação Atual</SelectItem>
               {rodadasOrdenadas.map((r, idx) => (<SelectItem key={r.id} value={String(r.id)}>Rodada {idx + 1}</SelectItem>))}
@@ -90,34 +106,34 @@ const TabelaClassificacao = memo(({ campeonatoId, showFilter = true }: { campeon
           <AlertTriangle className="h-10 w-10 mb-2 opacity-50" /><p>Classificação indisponível.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-surface">
+        <div className="overflow-x-auto ios-scroll rounded-lg border border-border bg-surface">
           <table className="w-full text-sm text-left">
-            <thead className="bg-surfaceElevated text-textMuted uppercase text-xs font-semibold">
+            <thead className="bg-surfaceElevated text-textMuted uppercase text-[11px] sm:text-xs font-semibold">
               <tr>
-                <th className="px-4 py-3 text-center">#</th>
-                <th className="px-4 py-3">Time</th>
-                <th className="px-4 py-3 text-center font-bold text-textPrimary">P</th>
-                <th className="px-4 py-3 text-center hidden sm:table-cell">J</th>
-                <th className="px-4 py-3 text-center hidden sm:table-cell">V</th>
-                <th className="px-4 py-3 text-center hidden sm:table-cell">E</th>
-                <th className="px-4 py-3 text-center hidden sm:table-cell">D</th>
-                <th className="px-4 py-3 text-center">SG</th>
+                <th className="px-2 py-2.5 sm:px-4 sm:py-3 text-center whitespace-nowrap">#</th>
+                <th className="px-2 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">Time</th>
+                <th className="px-2 py-2.5 sm:px-4 sm:py-3 text-center font-bold text-textPrimary whitespace-nowrap">P</th>
+                <th className="px-2 py-2.5 sm:px-4 sm:py-3 text-center whitespace-nowrap">J</th>
+                <th className="px-2 py-2.5 sm:px-4 sm:py-3 text-center whitespace-nowrap">V</th>
+                <th className="px-2 py-2.5 sm:px-4 sm:py-3 text-center whitespace-nowrap">E</th>
+                <th className="px-2 py-2.5 sm:px-4 sm:py-3 text-center whitespace-nowrap">D</th>
+                <th className="px-2 py-2.5 sm:px-4 sm:py-3 text-center whitespace-nowrap">SG</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-borderLight">
+            <tbody className="divide-y divide-borderLight tabular-nums">
               {tabela.map((item: any, index: number) => (
                 <tr key={item.time_id || item.id} className={cn("hover:bg-surfaceHover", index < 4 && "bg-accent-blue-transparent/5")}>
-                  <td className="px-4 py-3 text-center font-medium text-textMuted">{item.posicao}º</td>
-                  <td className="px-4 py-3 font-semibold text-textPrimary flex items-center gap-2">
-                    {item.logo_url ? <img src={item.logo_url} alt="" className="w-6 h-6 object-contain" /> : <div className="w-6 h-6 rounded-full bg-accentPrimary/20 flex items-center justify-center text-xs text-accentPrimary">{item.nome?.substring(0,2)}</div>}
-                    <span className="truncate max-w-[120px] sm:max-w-none">{item.nome}</span>
+                  <td className="px-2 py-2.5 sm:px-4 sm:py-3 text-center font-medium text-textMuted whitespace-nowrap">{item.posicao}º</td>
+                  <td className="px-2 py-2.5 sm:px-4 sm:py-3 font-semibold text-textPrimary flex items-center gap-2 whitespace-nowrap">
+                    {item.logo_url ? <img src={item.logo_url} alt="" className="w-6 h-6 object-contain shrink-0" /> : <div className="w-6 h-6 rounded-full bg-accentPrimary/20 flex items-center justify-center text-xs text-accentPrimary shrink-0">{item.nome?.substring(0,2)}</div>}
+                    <span className="truncate max-w-[115px] sm:max-w-none">{item.nome}</span>
                   </td>
-                  <td className="px-4 py-3 text-center font-bold text-accentPrimary text-base">{item.pontos}</td>
-                  <td className="px-4 py-3 text-center hidden sm:table-cell">{item.jogos}</td>
-                  <td className="px-4 py-3 text-center text-green-400 hidden sm:table-cell">{item.vitorias}</td>
-                  <td className="px-4 py-3 text-center hidden sm:table-cell">{item.empates}</td>
-                  <td className="px-4 py-3 text-center text-red-400 hidden sm:table-cell">{item.derrotas}</td>
-                  <td className="px-4 py-3 text-center font-medium">{item.saldo_gols}</td>
+                  <td className="px-2 py-2.5 sm:px-4 sm:py-3 text-center font-bold text-accentPrimary text-base whitespace-nowrap">{item.pontos}</td>
+                  <td className="px-2 py-2.5 sm:px-4 sm:py-3 text-center whitespace-nowrap">{item.jogos}</td>
+                  <td className="px-2 py-2.5 sm:px-4 sm:py-3 text-center text-green-400 whitespace-nowrap">{item.vitorias}</td>
+                  <td className="px-2 py-2.5 sm:px-4 sm:py-3 text-center whitespace-nowrap">{item.empates}</td>
+                  <td className="px-2 py-2.5 sm:px-4 sm:py-3 text-center text-red-400 whitespace-nowrap">{item.derrotas}</td>
+                  <td className="px-2 py-2.5 sm:px-4 sm:py-3 text-center font-medium whitespace-nowrap">{item.saldo_gols}</td>
                 </tr>
               ))}
             </tbody>

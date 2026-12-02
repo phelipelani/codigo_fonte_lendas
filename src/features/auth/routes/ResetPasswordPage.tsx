@@ -52,7 +52,7 @@ export function ResetPasswordPage() {
   // Token ausente na URL
   if (!token) {
     return (
-      <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+      <div className="relative flex min-h-dvh-screen safe-area-top safe-area-bottom items-center justify-center overflow-hidden p-4">
         <AnimatedBackground showWaves={true} showCircles={true} intensity="low" />
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
@@ -100,7 +100,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+    <div className="relative flex min-h-dvh-screen safe-area-top safe-area-bottom items-center justify-center overflow-hidden p-4">
       <AnimatedBackground
         variant="auth"
         showWaves={true}

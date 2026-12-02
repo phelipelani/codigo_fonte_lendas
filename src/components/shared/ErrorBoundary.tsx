@@ -94,7 +94,7 @@ export class ErrorBoundary extends React.Component<
       // apenas um loader minimo enquanto o reload acontece.
       if (this.state.error === null) {
         return (
-          <div className="flex min-h-screen items-center justify-center bg-[#030611]">
+          <div className="flex min-h-dvh-screen items-center justify-center bg-[#030611]">
             <div className="flex flex-col items-center gap-3 text-cyan-100/60">
               <RefreshCw className="h-6 w-6 animate-spin" />
               <p className="text-sm">Atualizando…</p>
@@ -104,7 +104,7 @@ export class ErrorBoundary extends React.Component<
       }
 
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#030611] px-4">
+        <div className="flex min-h-dvh-screen items-center justify-center bg-[#030611] px-4">
           <div className="flex max-w-md flex-col items-center gap-6 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10">
               <AlertTriangle className="h-8 w-8 text-red-400" />

@@ -114,7 +114,7 @@ const MatchDetailModal = React.memo(function MatchDetailModal({ partida: propPar
           className={cn(
             'relative w-full sm:max-w-md bg-[#0a1628] border border-white/10 shadow-2xl overflow-hidden',
             'rounded-t-3xl sm:rounded-2xl', // bottom sheet no mobile, modal no desktop
-            'max-h-[90vh] overflow-y-auto',
+            'max-h-[90dvh] overflow-y-auto ios-scroll safe-area-bottom',
           )}
         >
           {/* Barra de arraste (mobile) */}

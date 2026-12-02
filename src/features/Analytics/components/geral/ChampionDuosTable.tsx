@@ -332,7 +332,7 @@ export const ChampionDuosTable = memo(
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="relative w-full max-w-4xl max-h-[85vh] rounded-2xl border border-[#273244] bg-[#111722] p-5 sm:p-6 shadow-2xl z-10 flex flex-col"
+                className="relative w-full max-w-4xl max-h-[85dvh] rounded-2xl border border-[#273244] bg-[#111722] p-5 sm:p-6 shadow-2xl z-10 flex flex-col"
               >
                 <div className="flex items-center justify-between pb-3 border-b border-[#273244] mb-4">
                   <div className="flex items-center gap-2">

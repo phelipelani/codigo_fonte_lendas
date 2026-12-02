@@ -26,24 +26,54 @@
   html {
     @apply scroll-smooth;
     height: -webkit-fill-available;
+    background-color: #080B12;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior-y: none;
   }
 
   body {
     @apply font-sans text-textSecondary bg-background;
     @apply min-h-screen overflow-x-hidden;
+    background-color: #080B12;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: -webkit-fill-available;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
   }
 
   h1, h2, h3, h4, h5, h6 {
     @apply font-sport text-textPrimary font-bold tracking-wide;
   }
 
-  a, button {
-    @apply font-sans;
+  a, button, input, select, textarea, label, [role="button"] {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
+  }
+
+  a, button {
+    @apply font-sans;
+  }
+
+  /* Previne auto-zoom indesejado no iOS Safari ao focar campos menores que 16px */
+  @supports (-webkit-touch-callout: none) {
+    @media (max-width: 767px) {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+      select,
+      textarea {
+        font-size: max(16px, 1rem) !important;
+      }
+    }
+  }
+
+  /* Evita :hover travado após toque em dispositivos touch */
+  @media (hover: none) {
+    .card-hover:hover {
+      transform: none;
+    }
+    .image-hover:hover img {
+      transform: none;
+    }
   }
 
   ::-webkit-scrollbar { width: 8px; }
@@ -116,7 +146,9 @@
     @apply placeholder:text-textMuted;
     @apply focus:outline-none focus:border-brandPink focus:ring-2 focus:ring-brandPink/25;
     @apply transition-all duration-200;
-    font-size: max(15px, 0.95rem);
+    font-size: max(16px, 1rem);
+    -webkit-appearance: none;
+    appearance: none;
   }
   .input:disabled { @apply opacity-50 cursor-not-allowed bg-surfaceElevated; }
 
@@ -217,14 +249,32 @@
   }
   .hover-glow:hover::before { @apply opacity-100; }
 
-  /* Safe area iOS */
+  /* Safe area & viewport dinâmico iOS */
   .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
   .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
   .pl-safe { padding-left: env(safe-area-inset-left, 0px); }
   .pr-safe { padding-right: env(safe-area-inset-right, 0px); }
+  .safe-area-top { padding-top: env(safe-area-inset-top, 0px); }
+  .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .safe-area-x {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  .h-dvh-screen {
+    height: 100vh;
+    height: 100dvh;
+  }
+  .min-h-dvh-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
 
   /* Scroll momentum nativo iOS */
   .scroll-touch { -webkit-overflow-scrolling: touch; }
+  .ios-scroll {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
 
   /* Remove seleção de texto em UI */
   .no-select { user-select: none; -webkit-user-select: none; }

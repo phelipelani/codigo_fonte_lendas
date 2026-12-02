@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { VestiarioConfigData } from './PlayerHeroCard';
 import { getBrasaoById, getSafeImageUrl } from '../config/brasoesCatalog';
 import logoLendas from '@/assets/Logo.webp';
+import { isIOSDevice, copyToClipboard } from '@/lib/iosUtils';
 
 interface VestiarioShareModalProps {
   isOpen: boolean;
@@ -388,11 +389,34 @@ export const VestiarioShareModal: React.FC<VestiarioShareModalProps> = ({
     };
   }, [isOpen, displayName, jerseyNumber, posicao, safeFotoUrl, overall, totais, desempenho, brasao.id, nivelJogador, isGoleiro]);
 
-  // Baixar Imagem PNG
+  // Baixar Imagem PNG (com suporte nativo iOS via Share Sheet para salvar na Galeria)
   const handleDownload = () => {
     if (!previewUrl) return;
+    const fileName = `ficha-lenda-${displayName.toLowerCase().replace(/\s+/g, '-')}.png`;
+
+    const canvas = canvasRef.current;
+    if (isIOSDevice() && canvas && typeof navigator !== 'undefined' && navigator.canShare) {
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: `Ficha Oficial - ${displayName}` });
+            toast.success('Escolha "Salvar Imagem" para guardar na Galeria!');
+            return;
+          } catch (e: any) {
+            if (e?.name === 'AbortError') return;
+          }
+        }
+        const blobUrl = URL.createObjectURL(blob);
+        window.open(blobUrl, '_blank');
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+      }, 'image/png');
+      return;
+    }
+
     const link = document.createElement('a');
-    link.download = `ficha-lenda-${displayName.toLowerCase().replace(/\s+/g, '-')}.png`;
+    link.download = fileName;
     link.href = previewUrl;
     link.click();
     toast.success('Ficha esportiva baixada com sucesso!');
@@ -409,7 +433,7 @@ export const VestiarioShareModal: React.FC<VestiarioShareModalProps> = ({
         return;
       }
 
-      const file = new File([blob], `ficha-lenda-${displayName.toLowerCase()}.png`, { type: 'image/png' });
+      const file = new File([blob], `ficha-lenda-${displayName.toLowerCase().replace(/\s+/g, '-')}.png`, { type: 'image/png' });
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
@@ -428,10 +452,10 @@ export const VestiarioShareModal: React.FC<VestiarioShareModalProps> = ({
         // Fallback elegante: faz download do arquivo e copia legenda
         handleDownload();
         const legenda = `🔥 Minha Ficha Oficial no FutLendas: ${displayName} #${jerseyNumber} (OVR ${overall})! Cada partida conta pra história. Acesse futlendas.com.br`;
-        try {
-          await navigator.clipboard.writeText(legenda);
+        const copied = await copyToClipboard(legenda);
+        if (copied) {
           toast.info('Ficha baixada e legenda copiada para a área de transferência!');
-        } catch {
+        } else {
           toast.success('Ficha salva no seu dispositivo!');
         }
       }
@@ -457,7 +481,7 @@ export const VestiarioShareModal: React.FC<VestiarioShareModalProps> = ({
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="relative w-full max-w-lg rounded-3xl bg-[#0E1522] border border-[#273244] shadow-2xl p-5 sm:p-6 z-10 overflow-hidden max-h-[92vh] flex flex-col"
+          className="relative w-full max-w-lg rounded-3xl bg-[#0E1522] border border-[#273244] shadow-2xl p-5 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] z-10 overflow-hidden max-h-[92dvh] flex flex-col"
         >
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-[#273244]/80">
@@ -487,7 +511,7 @@ export const VestiarioShareModal: React.FC<VestiarioShareModalProps> = ({
           <canvas ref={canvasRef} className="hidden" />
 
           {/* Prévia da Ficha Colecionável */}
-          <div className="flex-1 flex flex-col items-center justify-center py-4 overflow-y-auto min-h-[360px]">
+          <div className="flex-1 flex flex-col items-center justify-center py-4 overflow-y-auto ios-scroll min-h-[300px] sm:min-h-[360px]">
             {isGenerating ? (
               <div className="flex flex-col items-center justify-center gap-3 text-[#9AA7B8]">
                 <Loader2 size={36} className="animate-spin text-[#FF087F]" />
@@ -496,11 +520,11 @@ export const VestiarioShareModal: React.FC<VestiarioShareModalProps> = ({
                 </span>
               </div>
             ) : previewUrl ? (
-              <div className="relative group max-h-[50vh] flex items-center justify-center">
+              <div className="relative group max-h-[50dvh] flex items-center justify-center">
                 <img
                   src={previewUrl}
                   alt="Prévia da Ficha"
-                  className="max-h-[50vh] w-auto rounded-2xl shadow-2xl border border-white/10 object-contain"
+                  className="max-h-[50dvh] w-auto rounded-2xl shadow-2xl border border-white/10 object-contain"
                 />
               </div>
             ) : (

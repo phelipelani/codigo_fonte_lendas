@@ -161,7 +161,7 @@ export const MoreOptionsMenu: React.FC = () => {
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-            className="fixed inset-x-0 bottom-0 z-[1080] max-h-[88vh] rounded-t-3xl border-t border-[#273244] bg-[#080B12] shadow-2xl flex flex-col lg:hidden"
+            className="fixed inset-x-0 bottom-0 z-[1080] max-h-[88dvh] rounded-t-3xl border-t border-[#273244] bg-[#080B12] shadow-2xl flex flex-col lg:hidden transform-gpu"
           >
             {/* Puxador Superior */}
             <div className="flex justify-center pt-3 pb-1">
@@ -192,7 +192,7 @@ export const MoreOptionsMenu: React.FC = () => {
             </div>
 
             {/* Conteúdo com Rolagem Interna */}
-            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 safe-area-drawer">
+            <div className="flex-1 overflow-y-auto ios-scroll px-4 py-4 space-y-5 safe-area-drawer">
               {/* Seção 1: Módulos Operacionais */}
               <div>
                 <div className="flex items-center gap-2 mb-2.5 px-1">
@@ -319,7 +319,7 @@ export const MoreOptionsMenu: React.FC = () => {
             </div>
 
             {/* Espaço seguro inferior */}
-            <div className="h-6 safe-area-bottom" />
+            <div className="pb-[calc(1rem+env(safe-area-inset-bottom,0px))]" />
           </motion.div>
         </>
       )}

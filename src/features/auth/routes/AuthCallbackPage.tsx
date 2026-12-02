@@ -32,7 +32,7 @@ export function AuthCallbackPage() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+    <div className="relative flex min-h-dvh-screen safe-area-top safe-area-bottom items-center justify-center overflow-hidden p-4">
       <AnimatedBackground showWaves={true} showCircles={true} intensity="low" />
 
       <motion.div

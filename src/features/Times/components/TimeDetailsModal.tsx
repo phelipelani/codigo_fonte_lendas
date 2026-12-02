@@ -80,7 +80,7 @@ export function TimeDetailsModal({ time, isOpen, onClose }: TimeDetailsModalProp
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-[#0a1628] border-cyan-500/20 p-0 overflow-hidden max-w-4xl max-h-[90vh] flex flex-col">
+      <DialogContent className="bg-[#0a1628] border-cyan-500/20 p-0 overflow-hidden max-w-4xl max-h-[90dvh] flex flex-col">
         
         {/* ── Logo do time como watermark de fundo ── */}
         {time?.logo_url && (
