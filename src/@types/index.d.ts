@@ -8,7 +8,11 @@ export type Usuario = {
   id: number;
   username?: string;
   name?: string;
+  nome?: string | null;
   email?: string | null;
+  whatsapp?: string | null;
+  emailVerificado?: boolean;
+  whatsappVerificado?: boolean;
   role: "admin" | "user";
   fotoUrl?: string | null;
   jogadorId?: number | null;
@@ -51,7 +55,28 @@ export type Jogador = {
   avatar_url?: string | null;
   usuario_id?: number | null;
   usuarioId?: number | null;
+  status_acesso?: "ativo" | "convite_pendente" | "sem_acesso";
+  convite_pendente?: boolean;
+  convite_expira_em?: string | null;
+  codigo_vinculacao_ativo?: {
+    ativo: boolean;
+    dica?: string | null;
+    expira_em: string;
+  } | null;
+  solicitacao_pendente?: {
+    id: number;
+    usuario_id: number;
+    usuario_username: string;
+    usuario_nome?: string | null;
+    modo_autorizacao: "in_app" | "codigo_assistido";
+    canal_envio?: string;
+    destino_mascarado?: string | null;
+    expira_em: string;
+  } | null;
   usuario?: {
+    id?: number;
+    username?: string;
+    nome?: string | null;
     role: "admin" | "user";
     tem_conta_ativa: boolean;
   } | null;

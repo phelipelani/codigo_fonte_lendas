@@ -40,7 +40,9 @@ describe('LoginForm Component', () => {
 
     // Links
     expect(screen.getByRole('link', { name: /Esqueci minha senha/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Criar conta/i })).toBeInTheDocument()
+    const criarContaLink = screen.getByRole('link', { name: /Criar conta/i })
+    expect(criarContaLink).toBeInTheDocument()
+    expect(criarContaLink).toHaveAttribute('href', '/cadastro')
   })
 
   it('deve alternar a visibilidade da senha ao clicar no botão de olho', () => {

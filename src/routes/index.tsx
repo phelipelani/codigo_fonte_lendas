@@ -2,6 +2,7 @@
 import React, { lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { LoginPage } from "@/features/auth/routes/LoginPage";
+import { CadastroPage } from "@/features/auth/routes/CadastroPage";
 import { BetsPage } from '@/features/bets/pages/BetsPage';
 import { ProtectedRoute } from "./ProtectedRoute";
 import { AppLayout } from "@/components/shared/AppLayout";
@@ -66,6 +67,7 @@ export const AppRoutes = () => {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/cadastro" element={<CadastroPage />} />
       <Route path="/ativar-conta/:token" element={<AtivarContaPage />} />
 
       {/* Auth — callback OAuth do Google e fluxo de reset de senha */}

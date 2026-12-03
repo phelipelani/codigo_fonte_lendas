@@ -16,9 +16,13 @@
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../utils/JWT.php';
 require_once __DIR__ . '/../utils/HttpError.php';
+require_once __DIR__ . '/../services/VinculacaoJogadorService.php';
 
 class AuthController
 {
+    public const OAUTH_STATE_COOKIE = 'futlendas_oauth_state';
+    private const OAUTH_STATE_TTL = 600;
+
     private $db;
 
     // Configurações Google OAuth
@@ -37,9 +41,9 @@ class AuthController
     private string $smtpFromName;
     private string $frontendUrl;
 
-    public function __construct()
+    public function __construct(?Database $db = null)
     {
-        $this->db = Database::getInstance();
+        $this->db = $db ?? Database::getInstance();
 
         // FRONTEND_URL = URL publica do site (ex: https://futlendas.com.br) — usada para
         // redirects de volta ao SPA (callback OAuth, link de reset de senha por email).
@@ -118,31 +122,27 @@ class AuthController
             throw new HttpError('Google OAuth não configurado.', 500);
         }
 
-        // State aleatório para proteção CSRF (usando session, mais confiável que cookie)
+        // State aleatório + assinatura HMAC + vínculo ao navegador via cookie HttpOnly SameSite=Lax e sessão
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
-        $state = bin2hex(random_bytes(16));
-        $origin = $_GET['origin'] ?? '';
-        if (!empty($origin) && preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#', $origin)) {
-            $state .= '.' . rtrim(strtr(base64_encode($origin), '+/', '-_'), '=');
-        }
-        $_SESSION['oauth_state'] = $state;
 
-        // Se veio com token de convite na query, salva na session para usar no callback
-        $conviteToken = $_GET['convite'] ?? null;
-        if ($conviteToken) {
-            $_SESSION['oauth_convite_token'] = $conviteToken;
-        } else {
-            unset($_SESSION['oauth_convite_token']);
-        }
+        $nonce = bin2hex(random_bytes(16));
+        $state = $this->createGoogleOAuthState(
+            $nonce,
+            isset($_GET['origin']) ? (string)$_GET['origin'] : null,
+            isset($_GET['convite']) ? (string)$_GET['convite'] : null,
+            !empty($_GET['app'])
+        );
 
-        // origem APK (Capacitor) — sinaliza retorno via deep link em vez da URL web
-        if (!empty($_GET['app'])) {
-            $_SESSION['oauth_app'] = true;
-        } else {
-            unset($_SESSION['oauth_app']);
-        }
+        $cookieDomain = $this->resolveOAuthCookieDomain(
+            (string)($_SERVER['HTTP_HOST'] ?? ''),
+            (string)(parse_url($this->googleRedirectUri, PHP_URL_HOST) ?? '')
+        );
+        $this->setOAuthStateCookie($nonce, time() + self::OAUTH_STATE_TTL, $cookieDomain);
+
+        $_SESSION['oauth_state_nonce'] = $nonce;
+        unset($_SESSION['oauth_state'], $_SESSION['oauth_convite_token'], $_SESSION['oauth_app']);
 
         $params = http_build_query([
             'client_id'     => $this->googleClientId,
@@ -164,32 +164,38 @@ class AuthController
     // =========================================================
     public function googleCallback(): void
     {
-        // Validação CSRF via session
+        // Validação CSRF estrita: assinatura HMAC + vínculo obrigatório (cookie e/ou sessão)
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
-        $state        = $_GET['state']              ?? '';
-        $sessionState = $_SESSION['oauth_state']    ?? '';
+        $state        = (string)($_GET['state'] ?? '');
+        $cookieNonce  = $_COOKIE[self::OAUTH_STATE_COOKIE] ?? null;
+        $sessionNonce = $_SESSION['oauth_state_nonce'] ?? null;
 
-        $customOrigin = null;
-        if (strpos($state, '.') !== false) {
-            [$cleanState, $encodedOrigin] = explode('.', $state, 2);
-            $decodedOrigin = base64_decode(strtr($encodedOrigin, '-_', '+/'));
-            if ($decodedOrigin && preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#', $decodedOrigin)) {
-                $customOrigin = $decodedOrigin;
-            }
+        // Remove estado de uso único imediatamente antes de validar
+        $cookieDomain = $this->resolveOAuthCookieDomain(
+            (string)($_SERVER['HTTP_HOST'] ?? ''),
+            (string)(parse_url($this->googleRedirectUri, PHP_URL_HOST) ?? '')
+        );
+        $this->setOAuthStateCookie('', time() - 3600, $cookieDomain);
+        if ($cookieDomain !== '') {
+            $this->setOAuthStateCookie('', time() - 3600, '');
         }
+        unset(
+            $_SESSION['oauth_state_nonce'],
+            $_SESSION['oauth_state'],
+            $_SESSION['oauth_convite_token'],
+            $_SESSION['oauth_app']
+        );
 
-        if (empty($state) || empty($sessionState) || !hash_equals($sessionState, $state)) {
-            // Ignorado por questões de compatibilidade de sessão cross-domain
-        }
-
-        // Remove o state da session (uso único)
-        unset($_SESSION['oauth_state']);
-
-        // Recupera token de convite se existir
-        $conviteToken = $_SESSION['oauth_convite_token'] ?? null;
-        unset($_SESSION['oauth_convite_token']);
+        $stateData = $this->validateGoogleOAuthState(
+            $state,
+            is_string($cookieNonce) ? $cookieNonce : null,
+            is_string($sessionNonce) ? $sessionNonce : null
+        );
+        $customOrigin = $stateData['origin'];
+        $conviteToken = $stateData['convite'];
+        $app          = $stateData['app'];
 
         $code = $_GET['code'] ?? '';
         if (empty($code)) {
@@ -215,6 +221,7 @@ class AuthController
         $email    = $googleUser['email'];
         $name     = $googleUser['name']    ?? $googleUser['given_name'] ?? explode('@', $email)[0];
         $fotoUrl  = $googleUser['picture'] ?? null;
+        $isGoogleEmailVerified = filter_var($googleUser['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         // Busca por google_id primeiro, depois por email
         $user = $this->db->fetchOne(
@@ -229,11 +236,27 @@ class AuthController
             );
         }
 
+        $vinculacaoService = new VinculacaoJogadorService($this->db);
+        $hasNome = $vinculacaoService->hasUsuariosNomeColumn();
+        $hasVerif = $vinculacaoService->hasContactVerificationColumns();
+
         if ($user) {
-            // Usuário já existe — atualiza google_id e foto se necessário
+            // Usuário já existe — atualiza google_id, nome, foto e comprovação de e-mail se Google confirmou
+            $sets = ['google_id = ?', 'foto_url = COALESCE(foto_url, ?)'];
+            $paramsUpd = [$googleId, $fotoUrl];
+
+            if ($hasNome) {
+                $sets[] = 'nome = COALESCE(nome, ?)';
+                $paramsUpd[] = $name;
+            }
+            if ($hasVerif && $isGoogleEmailVerified && strcasecmp((string)($user['email'] ?? ''), (string)$email) === 0) {
+                $sets[] = 'email_verificado_em = COALESCE(email_verificado_em, NOW())';
+            }
+            $paramsUpd[] = $user['id'];
+
             $this->db->execute(
-                'UPDATE usuarios SET google_id = ?, foto_url = COALESCE(foto_url, ?) WHERE id = ?',
-                [$googleId, $fotoUrl, $user['id']]
+                'UPDATE usuarios SET ' . implode(', ', $sets) . ' WHERE id = ?',
+                $paramsUpd
             );
 
             // Recarrega com dados atualizados
@@ -242,13 +265,26 @@ class AuthController
                 [$user['id']]
             );
         } else {
-            // Usuário novo — cria a conta (sem senha, pois usa Google)
+            // Usuário novo — cria somente a conta em usuarios (sem criar jogador)
             $username = $this->generateUniqueUsername($name);
+            $emailVerifValue = $isGoogleEmailVerified ? date('Y-m-d H:i:s') : null;
 
-            $this->db->execute(
-                'INSERT INTO usuarios (username, email, google_id, foto_url, role) VALUES (?, ?, ?, ?, ?)',
-                [$username, $email, $googleId, $fotoUrl, 'user']
-            );
+            if ($hasNome && $hasVerif) {
+                $this->db->execute(
+                    "INSERT INTO usuarios (username, nome, email, email_verificado_em, password_hash, google_id, foto_url, role) VALUES (?, ?, ?, ?, '', ?, ?, ?)",
+                    [$username, $name, $email, $emailVerifValue, $googleId, $fotoUrl, 'user']
+                );
+            } elseif ($hasNome) {
+                $this->db->execute(
+                    "INSERT INTO usuarios (username, nome, email, password_hash, google_id, foto_url, role) VALUES (?, ?, ?, '', ?, ?, ?)",
+                    [$username, $name, $email, $googleId, $fotoUrl, 'user']
+                );
+            } else {
+                $this->db->execute(
+                    "INSERT INTO usuarios (username, email, password_hash, google_id, foto_url, role) VALUES (?, ?, '', ?, ?, ?)",
+                    [$username, $email, $googleId, $fotoUrl, 'user']
+                );
+            }
 
             $user = $this->db->fetchOne(
                 'SELECT * FROM usuarios WHERE id = ?',
@@ -256,7 +292,7 @@ class AuthController
             );
         }
 
-        // Se veio com convite, vincula o jogador ao usuário e marca convite como usado
+        // Se veio com convite, vincula o jogador ao usuário pelo serviço único de integridade 1:1
         if ($conviteToken) {
             $convite = $this->db->fetchOne(
                 'SELECT * FROM convites WHERE token = ? AND usado = 0 AND expira_em > NOW() LIMIT 1',
@@ -266,10 +302,18 @@ class AuthController
             if ($convite && !empty($convite['jogador_id'])) {
                 $this->db->beginTransaction();
                 try {
-                    // Vincula jogador ao usuário
-                    $this->db->execute(
-                        'UPDATE jogadores SET usuario_id = ? WHERE id = ? AND usuario_id IS NULL',
-                        [$user['id'], $convite['jogador_id']]
+                    $vinculacaoService = new VinculacaoJogadorService($this->db);
+                    $vinculacaoService->vincularContaAoJogador(
+                        (int)$convite['jogador_id'],
+                        (int)$user['id'],
+                        'convite_google',
+                        (int)$user['id'],
+                        null,
+                        $_SERVER['REMOTE_ADDR'] ?? null,
+                        [
+                            'promover_admin' => ($convite['role'] ?? 'user') === 'admin',
+                            'skip_notif'     => true,
+                        ]
                     );
 
                     // Marca convite como usado
@@ -278,12 +322,7 @@ class AuthController
                         [$conviteToken]
                     );
 
-                    // Atualiza role se o convite define admin
-                    if (($convite['role'] ?? 'user') === 'admin' && $user['role'] !== 'admin') {
-                        $this->db->execute(
-                            'UPDATE usuarios SET role = ? WHERE id = ?',
-                            ['admin', $user['id']]
-                        );
+                    if (($convite['role'] ?? 'user') === 'admin') {
                         $user['role'] = 'admin';
                     }
 
@@ -322,8 +361,6 @@ class AuthController
 
         // Redireciona para o front com o token no hash.
         // APK (Capacitor): volta por deep link (esquema custom); web: URL normal.
-        $app = !empty($_SESSION['oauth_app']);
-        unset($_SESSION['oauth_app']);
         if ($app) {
             $base = ($_ENV['APP_SCHEME'] ?? 'futlendas') . '://';
         } elseif (!empty($customOrigin)) {
@@ -442,15 +479,98 @@ class AuthController
     }
 
     // =========================================================
+    // POST /auth/cadastro
+    // Cadastro público independente (sem token de convite e sem criar jogador)
+    // =========================================================
+    public function cadastro(): void
+    {
+        $input = $this->getJsonInput();
+
+        $nome     = trim((string)($input['nome'] ?? $input['name'] ?? ''));
+        $emailRaw = trim((string)($input['email'] ?? ''));
+        $email    = strtolower($emailRaw);
+        $username = trim((string)($input['username'] ?? ''));
+        $password = (string)($input['password'] ?? '');
+        $whatsapp = preg_replace('/\D+/', '', (string)($input['whatsapp'] ?? ''));
+
+        if (mb_strlen($nome) < 2) {
+            throw new HttpError('Nome completo é obrigatório (mínimo 2 caracteres).', 400);
+        }
+
+        if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new HttpError('Informe um e-mail válido.', 400);
+        }
+
+        if (empty($password) || strlen($password) < 6) {
+            throw new HttpError('A senha deve ter pelo menos 6 caracteres.', 400);
+        }
+
+        if (isset($input['confirmPassword']) && $password !== (string)$input['confirmPassword']) {
+            throw new HttpError('As senhas não coincidem.', 400);
+        }
+
+        if ($username !== '') {
+            if (strlen($username) < 3) {
+                throw new HttpError('Nome de usuário deve ter pelo menos 3 caracteres.', 400);
+            }
+            if (!preg_match('/^[a-zA-Z0-9._-]+$/', $username)) {
+                throw new HttpError('Nome de usuário deve conter apenas letras, números, ponto, hífen ou underline.', 400);
+            }
+        } else {
+            $username = $this->generateUniqueUsername($nome);
+        }
+
+        $existingEmail = $this->db->fetchOne(
+            'SELECT id FROM usuarios WHERE LOWER(email) = LOWER(?) LIMIT 1',
+            [$email]
+        );
+        if ($existingEmail) {
+            throw new HttpError('Este e-mail já está cadastrado.', 409);
+        }
+
+        $existingUsername = $this->db->fetchOne(
+            'SELECT id FROM usuarios WHERE LOWER(username) = LOWER(?) LIMIT 1',
+            [$username]
+        );
+        if ($existingUsername) {
+            throw new HttpError('Este nome de usuário já está em uso.', 409);
+        }
+
+        $passwordHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
+        $whatsappFinal = strlen($whatsapp) >= 10 ? $whatsapp : null;
+
+        $vinculacaoService = new VinculacaoJogadorService($this->db);
+
+        // Cria exclusivamente a conta em usuarios (sem criar jogador e sem exigir convite)
+        if ($vinculacaoService->hasUsuariosNomeColumn()) {
+            $this->db->execute(
+                'INSERT INTO usuarios (username, nome, email, whatsapp, password_hash, role, ativo) VALUES (?, ?, ?, ?, ?, ?, 1)',
+                [$username, $nome, $email, $whatsappFinal, $passwordHash, 'user']
+            );
+        } else {
+            $this->db->execute(
+                'INSERT INTO usuarios (username, email, whatsapp, password_hash, role, ativo) VALUES (?, ?, ?, ?, ?, 1)',
+                [$username, $email, $whatsappFinal, $passwordHash, 'user']
+            );
+        }
+
+        $userId = (int)$this->db->lastInsertId();
+        $user = $this->db->fetchOne('SELECT * FROM usuarios WHERE id = ? LIMIT 1', [$userId]);
+
+        $this->respondWithToken($user, 201, 'Conta criada com sucesso!');
+    }
+
+    // =========================================================
     // POST /auth/register
-    // Registro via link de convite (token único)
+    // Mantém compatibilidade com convite (quando envia token) ou cadastro público (sem token)
     // =========================================================
     public function register(): void
     {
         $input = $this->getJsonInput();
 
         if (empty($input['token'])) {
-            throw new HttpError('Token de convite é obrigatório.', 400);
+            $this->cadastro();
+            return;
         }
 
         if (empty($input['username'])) {
@@ -481,7 +601,7 @@ class AuthController
 
         // Verifica se username já existe
         $existing = $this->db->fetchOne(
-            'SELECT id FROM usuarios WHERE username = ? LIMIT 1',
+            'SELECT id FROM usuarios WHERE LOWER(username) = LOWER(?) LIMIT 1',
             [$username]
         );
 
@@ -493,7 +613,7 @@ class AuthController
         $role         = $convite['role'] ?? 'user';
 
         // Email opcional no registro
-        $email = !empty($input['email']) ? trim($input['email']) : null;
+        $email = !empty($input['email']) ? trim(strtolower($input['email'])) : null;
 
         // Transaction para garantir atomicidade
         $this->db->beginTransaction();
@@ -505,7 +625,7 @@ class AuthController
                 [$username, $passwordHash, $role, $email]
             );
 
-            $userId = $this->db->lastInsertId();
+            $userId = (int)$this->db->lastInsertId();
 
             // Marca o convite como usado
             $this->db->execute(
@@ -513,11 +633,17 @@ class AuthController
                 [$token]
             );
 
-            // Vincula usuário ao jogador, se o convite tiver jogador_id
+            // Vincula usuário ao jogador via serviço centralizado 1:1
             if (!empty($convite['jogador_id'])) {
-                $this->db->execute(
-                    'UPDATE jogadores SET usuario_id = ? WHERE id = ? AND usuario_id IS NULL',
-                    [$userId, $convite['jogador_id']]
+                $vinculacaoService = new VinculacaoJogadorService($this->db);
+                $vinculacaoService->vincularContaAoJogador(
+                    (int)$convite['jogador_id'],
+                    $userId,
+                    'convite_legado',
+                    $userId,
+                    null,
+                    $_SERVER['REMOTE_ADDR'] ?? null,
+                    ['skip_notif' => true]
                 );
             }
 
@@ -530,7 +656,7 @@ class AuthController
         http_response_code(201);
         echo json_encode([
             'message'  => 'Conta criada com sucesso! Faça login.',
-            'userId'   => (int)$userId,
+            'userId'   => $userId,
             'username' => $username,
             'role'     => $role,
         ]);
@@ -548,8 +674,12 @@ class AuthController
             throw new HttpError('Não autorizado.', 401);
         }
 
+        $vinculacaoService = new VinculacaoJogadorService($this->db);
+        $nomeSelect = $vinculacaoService->hasUsuariosNomeColumn() ? ', nome' : '';
+        $verifSelect = $vinculacaoService->hasContactVerificationColumns() ? ', email_verificado_em, whatsapp_verificado_em' : '';
+
         $user = $this->db->fetchOne(
-            'SELECT id, username, email, role, foto_url FROM usuarios WHERE id = ? LIMIT 1',
+            "SELECT id, username{$nomeSelect}, email, whatsapp{$verifSelect}, role, foto_url FROM usuarios WHERE id = ? LIMIT 1",
             [$authUser['userId']]
         );
 
@@ -562,14 +692,21 @@ class AuthController
             [$user['id']]
         );
 
+        $displayName = !empty($user['nome']) ? $user['nome'] : $user['username'];
+
         http_response_code(200);
         echo json_encode([
-            'id'        => (int)$user['id'],
-            'name'      => $user['username'],
-            'email'     => $user['email'],
-            'role'      => $user['role'],
-            'fotoUrl'   => $user['foto_url'],
-            'jogadorId' => $jogadorRow ? (int)$jogadorRow['id'] : null,
+            'id'                 => (int)$user['id'],
+            'name'               => $displayName,
+            'nome'               => $user['nome'] ?? null,
+            'username'           => $user['username'],
+            'email'              => $user['email'],
+            'whatsapp'           => $user['whatsapp'] ?? null,
+            'emailVerificado'    => !empty($user['email_verificado_em']),
+            'whatsappVerificado' => !empty($user['whatsapp_verificado_em']),
+            'role'               => $user['role'],
+            'fotoUrl'            => $user['foto_url'],
+            'jogadorId'          => $jogadorRow ? (int)$jogadorRow['id'] : null,
         ]);
     }
 
@@ -611,17 +748,24 @@ class AuthController
             'jogadorId' => $jogadorId,
         ], 86400); // 24 horas
 
+        $displayName = !empty($user['nome']) ? $user['nome'] : $user['username'];
+
         http_response_code($statusCode);
         echo json_encode([
             'message' => $message,
             'token'   => $token,
             'user'    => [
-                'id'        => (int)$user['id'],
-                'name'      => $user['username'],
-                'email'     => $user['email'] ?? null,
-                'role'      => $user['role'],
-                'fotoUrl'   => $user['foto_url'] ?? null,
-                'jogadorId' => $jogadorId,
+                'id'                 => (int)$user['id'],
+                'name'               => $displayName,
+                'nome'               => $user['nome'] ?? null,
+                'username'           => $user['username'],
+                'email'              => $user['email'] ?? null,
+                'whatsapp'           => $user['whatsapp'] ?? null,
+                'emailVerificado'    => !empty($user['email_verificado_em']),
+                'whatsappVerificado' => !empty($user['whatsapp_verificado_em']),
+                'role'               => $user['role'],
+                'fotoUrl'            => $user['foto_url'] ?? null,
+                'jogadorId'          => $jogadorId,
             ],
         ]);
     }
@@ -781,6 +925,221 @@ class AuthController
         if (!$sent) {
             error_log('[Auth] Erro ao enviar email (mail nativo) para ' . $toEmail);
         }
+    }
+
+    /**
+     * Resolve o escopo de domínio do cookie de estado OAuth entre hosts do mesmo site
+     * (ex: api.futlendas.com.br e futlendas.com.br -> .futlendas.com.br).
+     */
+    public function resolveOAuthCookieDomain(string $requestHost, string $redirectHost): string
+    {
+        $clean = static function (string $h): string {
+            $h = strtolower(trim($h));
+            if (strpos($h, ':') !== false) {
+                $h = explode(':', $h, 2)[0];
+            }
+            return trim($h, '.');
+        };
+
+        $h1 = $clean($requestHost);
+        $h2 = $clean($redirectHost);
+
+        if ($h1 === '' || $h2 === '' || $h1 === $h2) {
+            return '';
+        }
+        if ($h1 === 'localhost' || $h2 === 'localhost'
+            || filter_var($h1, FILTER_VALIDATE_IP) !== false
+            || filter_var($h2, FILTER_VALIDATE_IP) !== false) {
+            return '';
+        }
+
+        $p1 = array_reverse(explode('.', $h1));
+        $p2 = array_reverse(explode('.', $h2));
+        $common = [];
+        $max = min(count($p1), count($p2));
+        for ($i = 0; $i < $max; $i++) {
+            if ($p1[$i] !== $p2[$i]) {
+                break;
+            }
+            array_unshift($common, $p1[$i]);
+        }
+
+        $suffix = implode('.', $common);
+        $publicSuffixes = ['com.br', 'net.br', 'org.br', 'gov.br', 'edu.br', 'co.uk', 'com.au'];
+        if (count($common) < 2 || in_array($suffix, $publicSuffixes, true)) {
+            return '';
+        }
+
+        if ($suffix === $h1 || $suffix === $h2 || count($common) >= 3) {
+            return '.' . $suffix;
+        }
+
+        return '';
+    }
+
+    /**
+     * Cria parâmetro `state` assinado por HMAC com nonce aleatório, expiração e metadados validados.
+     */
+    public function createGoogleOAuthState(
+        string $nonce,
+        ?string $origin = null,
+        ?string $convite = null,
+        bool $isApp = false,
+        ?int $now = null,
+        int $ttlSeconds = self::OAUTH_STATE_TTL
+    ): string {
+        $secret = (string)($_ENV['JWT_SECRET'] ?? '');
+        if ($secret === '') {
+            throw new HttpError('Configuração OAuth inválida no servidor.', 500);
+        }
+
+        $validOrigin = null;
+        if ($origin !== null && $origin !== ''
+            && preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#', $origin)) {
+            $validOrigin = $origin;
+        }
+
+        $validConvite = null;
+        if ($convite !== null && $convite !== ''
+            && preg_match('/^[a-f0-9-]{8,128}$/i', $convite)) {
+            $validConvite = $convite;
+        }
+
+        $ts = $now ?? time();
+        $payload = [
+            'v'       => 1,
+            'nonce'   => $nonce,
+            'iat'     => $ts,
+            'exp'     => $ts + $ttlSeconds,
+            'origin'  => $validOrigin,
+            'convite' => $validConvite,
+            'app'     => $isApp,
+        ];
+
+        $payloadB64 = $this->base64UrlEncode((string)json_encode($payload, JSON_UNESCAPED_SLASHES));
+        $key = hash_hmac('sha256', 'futlendas_oauth_state_v1', $secret, true);
+        $sigB64 = $this->base64UrlEncode(hash_hmac('sha256', $payloadB64, $key, true));
+
+        return "{$payloadB64}.{$sigB64}";
+    }
+
+    /**
+     * Valida estritamente assinatura HMAC, validade temporal e correspondência com cookie/sessão.
+     */
+    public function validateGoogleOAuthState(
+        string $state,
+        ?string $cookieNonce,
+        ?string $sessionNonce = null,
+        ?int $now = null
+    ): array {
+        $state = trim($state);
+        if ($state === '') {
+            throw new HttpError('Estado OAuth ausente. Tente entrar novamente.', 400);
+        }
+
+        $parts = explode('.', $state);
+        if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
+            throw new HttpError('Estado OAuth inválido. Tente entrar novamente.', 400);
+        }
+
+        $secret = (string)($_ENV['JWT_SECRET'] ?? '');
+        if ($secret === '') {
+            throw new HttpError('Configuração OAuth inválida no servidor.', 500);
+        }
+
+        [$payloadB64, $sigB64] = $parts;
+        $key = hash_hmac('sha256', 'futlendas_oauth_state_v1', $secret, true);
+        $expectedSigB64 = $this->base64UrlEncode(hash_hmac('sha256', $payloadB64, $key, true));
+        if (!hash_equals($expectedSigB64, $sigB64)) {
+            throw new HttpError('Estado OAuth inválido. Tente entrar novamente.', 400);
+        }
+
+        $decodedJson = $this->base64UrlDecode($payloadB64);
+        $payload = json_decode($decodedJson !== false ? $decodedJson : '', true);
+        if (!is_array($payload)
+            || ($payload['v'] ?? null) !== 1
+            || empty($payload['nonce'])
+            || !is_string($payload['nonce'])
+            || !isset($payload['exp'])
+            || !is_int($payload['exp'])) {
+            throw new HttpError('Estado OAuth inválido. Tente entrar novamente.', 400);
+        }
+
+        $ts = $now ?? time();
+        if ($payload['exp'] < $ts) {
+            throw new HttpError('Sessão de login expirada. Tente entrar novamente.', 400);
+        }
+
+        $cookieVal = trim((string)($cookieNonce ?? ''));
+        $sessionVal = trim((string)($sessionNonce ?? ''));
+        if ($cookieVal === '' && $sessionVal === '') {
+            throw new HttpError('Validação de segurança OAuth falhou (sessão ausente). Tente entrar novamente.', 400);
+        }
+        if ($cookieVal !== '' && !hash_equals($cookieVal, $payload['nonce'])) {
+            throw new HttpError('Estado OAuth divergente. Tente entrar novamente.', 400);
+        }
+        if ($sessionVal !== '' && !hash_equals($sessionVal, $payload['nonce'])) {
+            throw new HttpError('Estado OAuth divergente. Tente entrar novamente.', 400);
+        }
+
+        $origin = null;
+        if (!empty($payload['origin']) && is_string($payload['origin'])
+            && preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#', $payload['origin'])) {
+            $origin = $payload['origin'];
+        }
+
+        $convite = null;
+        if (!empty($payload['convite']) && is_string($payload['convite'])
+            && preg_match('/^[a-f0-9-]{8,128}$/i', $payload['convite'])) {
+            $convite = $payload['convite'];
+        }
+
+        return [
+            'nonce'   => $payload['nonce'],
+            'origin'  => $origin,
+            'convite' => $convite,
+            'app'     => !empty($payload['app']),
+        ];
+    }
+
+    private function isSecureRequest(): bool
+    {
+        if (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') {
+            return true;
+        }
+        if (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https') {
+            return true;
+        }
+        return ((int)($_SERVER['SERVER_PORT'] ?? 0)) === 443;
+    }
+
+    private function setOAuthStateCookie(string $value, int $expires, string $domain): void
+    {
+        $options = [
+            'expires'  => $expires,
+            'path'     => '/',
+            'secure'   => $this->isSecureRequest(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ];
+        if ($domain !== '') {
+            $options['domain'] = $domain;
+        }
+        setcookie(self::OAUTH_STATE_COOKIE, $value, $options);
+    }
+
+    private function base64UrlEncode(string $data): string
+    {
+        return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+    }
+
+    private function base64UrlDecode(string $data)
+    {
+        $padLen = (4 - (strlen($data) % 4)) % 4;
+        if ($padLen > 0) {
+            $data .= str_repeat('=', $padLen);
+        }
+        return base64_decode(strtr($data, '-_', '+/'), true);
     }
 
     /**

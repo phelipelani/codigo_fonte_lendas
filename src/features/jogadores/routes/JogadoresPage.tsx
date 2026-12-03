@@ -43,11 +43,19 @@ export const JogadoresPage = () => {
   // Estado dos filtros
   const [searchTerm, setSearchTerm] = useState('');
   const [positionFilter, setPositionFilter] = useState<'all' | 'linha' | 'goleiro'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'ativo' | 'convite_pendente' | 'sem_acesso'>('all');
   const [sortBy, setSortBy] = useState<'nome' | 'nivel' | 'posicao'>('nome');
 
   // Estado do modal de confirmação de delete
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [jogadorToDelete, setJogadorToDelete] = useState<number | null>(null);
+
+  const getStatusAcesso = (j: any): 'ativo' | 'convite_pendente' | 'sem_acesso' => {
+    if (j.status_acesso) return j.status_acesso;
+    if (j.usuario?.tem_conta_ativa) return 'ativo';
+    if (j.convite_pendente) return 'convite_pendente';
+    return 'sem_acesso';
+  };
 
   // Filtragem e ordenação
   const filteredJogadores = useMemo(() => {
@@ -57,12 +65,17 @@ export const JogadoresPage = () => {
 
     if (searchTerm) {
       filtered = filtered.filter((j) =>
-        j.nome.toLowerCase().includes(searchTerm.toLowerCase())
+        j.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        String(j.id) === searchTerm.trim()
       );
     }
 
     if (positionFilter !== 'all') {
       filtered = filtered.filter((j) => j.posicao === positionFilter);
+    }
+
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter((j) => getStatusAcesso(j) === statusFilter);
     }
 
     filtered.sort((a, b) => {
@@ -75,22 +88,23 @@ export const JogadoresPage = () => {
     });
 
     return filtered;
-  }, [jogadores, searchTerm, positionFilter, sortBy]);
+  }, [jogadores, searchTerm, positionFilter, statusFilter, sortBy]);
 
   // Stats
   const stats = useMemo(() => {
-    if (!jogadores) return { total: 0, linha: 0, goleiros: 0, comConta: 0 };
+    if (!jogadores) return { total: 0, ativos: 0, convitePendente: 0, semAcesso: 0 };
     return {
       total: jogadores.length,
-      linha: jogadores.filter(j => j.posicao === 'linha').length,
-      goleiros: jogadores.filter(j => j.posicao === 'goleiro').length,
-      comConta: jogadores.filter(j => j.usuario?.tem_conta_ativa).length,
+      ativos: jogadores.filter(j => getStatusAcesso(j) === 'ativo').length,
+      convitePendente: jogadores.filter(j => getStatusAcesso(j) === 'convite_pendente').length,
+      semAcesso: jogadores.filter(j => getStatusAcesso(j) === 'sem_acesso').length,
     };
   }, [jogadores]);
 
   const handleClearFilters = () => {
     setSearchTerm('');
     setPositionFilter('all');
+    setStatusFilter('all');
     setSortBy('nome');
   };
 
@@ -113,7 +127,7 @@ export const JogadoresPage = () => {
     }
   };
 
-  const hasActiveFilters = searchTerm !== '' || positionFilter !== 'all' || sortBy !== 'nome';
+  const hasActiveFilters = searchTerm !== '' || positionFilter !== 'all' || statusFilter !== 'all' || sortBy !== 'nome';
 
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
@@ -135,12 +149,12 @@ export const JogadoresPage = () => {
 
         {/* Stats Cards */}
         {jogadores && jogadores.length > 0 && (
-          <div className="grid grid-cols-4 gap-3 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
             {[
               { value: stats.total, label: 'Total', color: 'text-white' },
-              { value: stats.linha, label: 'Linha', color: 'text-cyan-400' },
-              { value: stats.goleiros, label: 'Goleiros', color: 'text-emerald-400' },
-              { value: stats.comConta, label: 'Com acesso', color: 'text-amber-400' },
+              { value: stats.ativos, label: 'Ativos', color: 'text-emerald-400' },
+              { value: stats.convitePendente, label: 'Convite Pend.', color: 'text-amber-400' },
+              { value: stats.semAcesso, label: 'Sem Acesso', color: 'text-red-400' },
             ].map((stat, i) => (
               <motion.div
                 key={stat.label}
@@ -168,7 +182,7 @@ export const JogadoresPage = () => {
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cyan-400/50" />
                 <Input
-                  placeholder="Buscar jogador..."
+                  placeholder="Buscar jogador por nome ou ID..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10 h-9 bg-[#0d1f35]/50 border-cyan-500/20 text-white placeholder:text-cyan-100/30 focus:border-cyan-400/50 rounded-lg text-sm"
@@ -181,7 +195,19 @@ export const JogadoresPage = () => {
               </div>
 
               {/* Filtros */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
+                  <SelectTrigger className="w-[140px] h-9 bg-[#0d1f35]/50 border-cyan-500/20 text-white rounded-lg text-xs">
+                    <SelectValue placeholder="Acesso" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os status</SelectItem>
+                    <SelectItem value="ativo">Ativo</SelectItem>
+                    <SelectItem value="convite_pendente">Convite pendente</SelectItem>
+                    <SelectItem value="sem_acesso">Sem acesso</SelectItem>
+                  </SelectContent>
+                </Select>
+
                 <Select value={positionFilter} onValueChange={(v: any) => setPositionFilter(v)}>
                   <SelectTrigger className="w-[100px] h-9 bg-[#0d1f35]/50 border-cyan-500/20 text-white rounded-lg text-xs">
                     <SelectValue placeholder="Posição" />

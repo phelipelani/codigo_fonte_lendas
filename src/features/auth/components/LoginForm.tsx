@@ -218,7 +218,7 @@ export const LoginForm: React.FC<LoginFormProps> = () => {
         <p className="text-xs text-slate-300">
           Ainda não tem conta?{' '}
           <Link
-            to="/ativar-conta/novo"
+            to="/cadastro"
             className="font-bold text-[#8CFF32] hover:text-[#a1ff55] hover:underline transition-colors ml-1"
           >
             Criar conta

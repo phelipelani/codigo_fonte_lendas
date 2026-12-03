@@ -1,7 +1,7 @@
 // src/features/notificacoes/components/NotificacoesSino.tsx
 import { useState, useRef, useEffect, useCallback, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bell, CheckCheck, Swords, Trophy, Star, PartyPopper, X } from 'lucide-react';
+import { Bell, CheckCheck, Swords, Trophy, Star, PartyPopper, X, Link2, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -16,18 +16,22 @@ import {
 // ── Ícone por tipo ────────────────────────────────────────────────────────────
 const TipoIcon = memo(({ tipo }: { tipo: Notificacao['tipo'] }) => {
   const props = { size: 14, className: 'flex-shrink-0' };
-  if (tipo === 'convite')    return <PartyPopper {...props} className="flex-shrink-0 text-emerald-400" />;
-  if (tipo === 'rodada_nova') return <Swords {...props} className="flex-shrink-0 text-cyan-400" />;
-  if (tipo === 'mvp')        return <Star {...props} className="flex-shrink-0 text-yellow-400" />;
+  if (tipo === 'convite')             return <PartyPopper {...props} className="flex-shrink-0 text-emerald-400" />;
+  if (tipo === 'rodada_nova')         return <Swords {...props} className="flex-shrink-0 text-cyan-400" />;
+  if (tipo === 'mvp')                 return <Star {...props} className="flex-shrink-0 text-yellow-400" />;
+  if (tipo === 'vinculacao')          return <ShieldCheck {...props} className="flex-shrink-0 text-emerald-400" />;
+  if (tipo === 'vinculacao_pendente') return <Link2 {...props} className="flex-shrink-0 text-[#FF087F]" />;
   return <Trophy {...props} className="flex-shrink-0 text-purple-400" />;
 });
 
 // ── Cor do dot por tipo ───────────────────────────────────────────────────────
 const dotColor: Record<Notificacao['tipo'], string> = {
-  convite:    'bg-emerald-400',
-  rodada_nova:'bg-cyan-400',
-  mvp:        'bg-yellow-400',
-  resultado:  'bg-purple-400',
+  convite:             'bg-emerald-400',
+  rodada_nova:         'bg-cyan-400',
+  mvp:                 'bg-yellow-400',
+  resultado:           'bg-purple-400',
+  vinculacao:          'bg-emerald-400',
+  vinculacao_pendente: 'bg-[#FF087F]',
 };
 
 // ── Item individual ───────────────────────────────────────────────────────────
@@ -45,7 +49,9 @@ const NotifItem = memo(({
   const handleClick = useCallback(() => {
     if (!notif.lida) onLer(notif.id);
     // Navega para contexto relevante
-    if (notif.meta?.rodada_id && notif.meta?.campeonato_id) {
+    if (notif.tipo === 'vinculacao_pendente' || notif.tipo === 'vinculacao') {
+      navigate('/vestiario');
+    } else if (notif.meta?.rodada_id && notif.meta?.campeonato_id) {
       navigate(`/campeonatos/${notif.meta.campeonato_id}/rodadas/${notif.meta.rodada_id}`);
     } else if (notif.meta?.rodada_id) {
       navigate('/campeonatos');

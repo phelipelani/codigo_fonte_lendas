@@ -96,6 +96,8 @@ require_once __DIR__ . '/../src/utils/JWT.php';
 require_once __DIR__ . '/../src/middleware/AuthMiddleware.php';
 require_once __DIR__ . '/../src/controllers/AuthController.php';
 require_once __DIR__ . '/../src/controllers/JogadorController.php';
+require_once __DIR__ . '/../src/services/VinculacaoJogadorService.php';
+require_once __DIR__ . '/../src/controllers/VinculacaoController.php';
 require_once __DIR__ . '/../src/controllers/TimeController.php';
 require_once __DIR__ . '/../src/controllers/ConviteController.php';
 require_once __DIR__ . '/../src/controllers/CampeonatoController.php';
@@ -277,6 +279,12 @@ try {
         // 5 tentativas por IP em 5 minutos
         RateLimiter::check('register', $_SERVER['REMOTE_ADDR'] ?? 'unknown', 5, 300);
         (new AuthController())->register(); exit;
+    }
+
+    if ($path === '/auth/cadastro' && $method === 'POST') {
+        // 5 tentativas por IP em 5 minutos
+        RateLimiter::check('cadastro', $_SERVER['REMOTE_ADDR'] ?? 'unknown', 5, 300);
+        (new AuthController())->cadastro(); exit;
     }
 
     // =========================================================
@@ -669,8 +677,9 @@ try {
         cachedJsonRoute('analytics_panoramica', fn() => (new AnalyticsController())->panoramica());
     }
 
-    // GET /recalc-cartoes (TEMPORARY SCRIPT)
-    if ($path === '/recalc-cartoes' && $method === 'GET') {
+    // POST /recalc-cartoes (somente admin autenticado)
+    if ($path === '/recalc-cartoes' && $method === 'POST') {
+        AuthMiddleware::isAdmin();
         $db = Database::getInstance();
         $partidas = $db->fetchAll('SELECT id FROM campeonato_partidas');
         foreach ($partidas as $p) {
@@ -691,13 +700,6 @@ try {
             }
         }
         jsonResponse(['success' => true, 'message' => 'Cartões recalculados com sucesso.']);
-    }
-
-    // GET /fix-iago (TEMPORARY SCRIPT)
-    if ($path === '/fix-iago' && $method === 'GET') {
-        $db = Database::getInstance();
-        $db->execute("UPDATE usuarios SET email = ? WHERE username LIKE '%Iago%' AND id > 0 LIMIT 1", ['yago.decastilho.9@gmail.com']);
-        jsonResponse(['success' => true, 'message' => 'Email do Iago atualizado com sucesso.']);
     }
 
     // GET /analytics/geral
@@ -2046,6 +2048,61 @@ try {
         AuthMiddleware::isAdmin();
         (new BetsController())->adminApurarRodada($matches[1]);
         exit;
+    }
+
+    // =========================================================
+    // VINCULACAO BIDIRECIONAL DE JOGADORES
+    // =========================================================
+    if ($path === '/vinculacao/auto/consultar' && $method === 'POST') {
+        AuthMiddleware::handle();
+        (new VinculacaoController())->autoConsultar(); exit;
+    }
+    if ($path === '/vinculacao/auto/confirmar' && $method === 'POST') {
+        AuthMiddleware::handle();
+        (new VinculacaoController())->autoConfirmar(); exit;
+    }
+    if ($path === '/vinculacao/minhas-solicitacoes' && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new VinculacaoController())->minhasSolicitacoes(); exit;
+    }
+    if (preg_match('#^/vinculacao/solicitacoes/(\d+)/responder$#', $path, $m) && $method === 'POST') {
+        AuthMiddleware::handle();
+        (new VinculacaoController())->responderSolicitacao((int)$m[1]); exit;
+    }
+
+    if (preg_match('#^/admin/jogadores/(\d+)/codigo-vinculacao$#', $path, $m) && $method === 'POST') {
+        AuthMiddleware::isAdmin();
+        (new VinculacaoController())->gerarCodigo((int)$m[1]); exit;
+    }
+    if (preg_match('#^/admin/jogadores/(\d+)/codigo-vinculacao$#', $path, $m) && $method === 'DELETE') {
+        AuthMiddleware::isAdmin();
+        (new VinculacaoController())->revogarCodigo((int)$m[1]); exit;
+    }
+    if ($path === '/admin/vinculacao/contas' && $method === 'GET') {
+        AuthMiddleware::isAdmin();
+        (new VinculacaoController())->buscarContas(); exit;
+    }
+    if ($path === '/admin/vinculacao/solicitar' && $method === 'POST') {
+        AuthMiddleware::isAdmin();
+        (new VinculacaoController())->solicitarPeloOrganizador(); exit;
+    }
+    if (preg_match('#^/admin/vinculacao/solicitacoes/(\d+)/confirmar-assistido$#', $path, $m) && $method === 'POST') {
+        AuthMiddleware::isAdmin();
+        (new VinculacaoController())->confirmarAssistido((int)$m[1]); exit;
+    }
+    if (preg_match('#^/admin/vinculacao/solicitacoes/(\d+)/cancelar$#', $path, $m) && $method === 'POST') {
+        AuthMiddleware::isAdmin();
+        (new VinculacaoController())->cancelarSolicitacao((int)$m[1]); exit;
+    }
+
+    // Confirmacao de posse de contatos (e-mail / WhatsApp) do titular autenticado
+    if ($path === '/conta/contatos/solicitar-verificacao' && $method === 'POST') {
+        AuthMiddleware::handle();
+        (new VinculacaoController())->solicitarVerificacaoContato(); exit;
+    }
+    if ($path === '/conta/contatos/confirmar-verificacao' && $method === 'POST') {
+        AuthMiddleware::handle();
+        (new VinculacaoController())->confirmarVerificacaoContato(); exit;
     }
 
     // =========================================================

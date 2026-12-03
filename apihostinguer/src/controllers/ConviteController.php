@@ -16,6 +16,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../utils/HttpError.php';
 require_once __DIR__ . '/../utils/JWT.php';
 require_once __DIR__ . '/NotificacoesController.php';
+require_once __DIR__ . '/../services/VinculacaoJogadorService.php';
 
 class ConviteController
 {
@@ -25,12 +26,12 @@ class ConviteController
     public function __construct()
     {
         $this->db     = Database::getInstance();
-        $this->appUrl = rtrim($_ENV['APP_URL'] ?? 'http://localhost:5173', '/');
+        $this->appUrl = rtrim($_ENV['FRONTEND_URL'] ?? $_ENV['APP_URL'] ?? 'http://localhost:5173', '/');
     }
 
     // =========================================================
     // POST /convites  ou  POST /auth/convite/gerar
-    // Cria um convite para um jogador
+    // Cria um convite para um jogador sem acesso vinculado
     // =========================================================
     public function store(): void
     {
@@ -43,12 +44,16 @@ class ConviteController
         }
 
         $jogador = $this->db->fetchOne(
-            'SELECT id, nome, foto_url FROM jogadores WHERE id = ?',
+            'SELECT id, nome, foto_url, usuario_id FROM jogadores WHERE id = ?',
             [(int) $jogadorId]
         );
 
         if (!$jogador) {
             throw new HttpError('Jogador não encontrado.', 404);
+        }
+
+        if (!empty($jogador['usuario_id'])) {
+            throw new HttpError('Este jogador já possui uma conta vinculada.', 409);
         }
 
         // Aceita role, tipo_usuario ou tipo
@@ -57,20 +62,27 @@ class ConviteController
             $role = 'user';
         }
 
+        $authUser = $_REQUEST['authUser'] ?? null;
+        $criadoPor = !empty($authUser['userId']) ? (int)$authUser['userId'] : null;
+
+        if ($criadoPor !== null) {
+            (new VinculacaoJogadorService($this->db))->assertAdminCanManagePlayer((int)$jogadorId, $criadoPor);
+        }
+
         // Gera token único
         $token    = bin2hex(random_bytes(32));
         $expiraEm = date('Y-m-d H:i:s', strtotime('+48 hours'));
 
-        // Remove convites anteriores não usados deste jogador
+        // Remove convites anteriores deste jogador nao vinculado (garante UNIQUE KEY jogador_id)
         $this->db->execute(
-            'DELETE FROM convites WHERE jogador_id = ? AND usado = 0',
+            'DELETE FROM convites WHERE jogador_id = ?',
             [(int) $jogadorId]
         );
 
         // Insere novo convite
         $this->db->execute(
-            'INSERT INTO convites (token, jogador_id, role, usado, expira_em, criado_em) VALUES (?, ?, ?, 0, ?, NOW())',
-            [$token, (int) $jogadorId, $role, $expiraEm]
+            'INSERT INTO convites (token, jogador_id, role, usado, expira_em, criado_por, criado_em) VALUES (?, ?, ?, 0, ?, ?, NOW())',
+            [$token, (int) $jogadorId, $role, $expiraEm, $criadoPor]
         );
 
         $conviteId = $this->db->lastInsertId();
@@ -150,7 +162,7 @@ class ConviteController
         }
 
         $convite = $this->db->fetchOne(
-            'SELECT c.*, j.nome AS jogador_nome, j.foto_url AS jogador_foto
+            'SELECT c.*, j.nome AS jogador_nome, j.foto_url AS jogador_foto, j.usuario_id AS jogador_usuario_id
              FROM convites c
              JOIN jogadores j ON j.id = c.jogador_id
              WHERE c.token = ? AND c.usado = 0 AND c.expira_em > NOW()
@@ -162,29 +174,50 @@ class ConviteController
             throw new HttpError('Convite inválido ou expirado.', 400);
         }
 
+        if (!empty($convite['jogador_usuario_id'])) {
+            throw new HttpError('Este jogador já possui uma conta vinculada.', 409);
+        }
+
         // Verifica se o username já existe
         $existing = $this->db->fetchOne(
-            'SELECT id FROM usuarios WHERE username = ? LIMIT 1',
-            [$input['username']]
+            'SELECT id FROM usuarios WHERE LOWER(username) = LOWER(?) LIMIT 1',
+            [trim((string)$input['username'])]
         );
 
         if ($existing) {
             throw new HttpError('Este username já está em uso.', 409);
         }
 
+        $username = trim((string)$input['username']);
+        $email = !empty($input['email']) ? trim(strtolower((string)$input['email'])) : null;
+        if ($email !== null) {
+            $existingEmail = $this->db->fetchOne('SELECT id FROM usuarios WHERE LOWER(email) = LOWER(?) LIMIT 1', [$email]);
+            if ($existingEmail) {
+                throw new HttpError('Este e-mail já está em uso.', 409);
+            }
+        }
+
         $passwordHash = password_hash($input['password'], PASSWORD_BCRYPT, ['cost' => 12]);
+        $vinculacaoService = new VinculacaoJogadorService($this->db);
 
         // Transaction para garantir atomicidade (tudo ou nada)
         $this->db->beginTransaction();
 
         try {
             // Cria o usuário
-            $this->db->execute(
-                'INSERT INTO usuarios (username, password_hash, role) VALUES (?, ?, ?)',
-                [$input['username'], $passwordHash, $convite['role']]
-            );
+            if ($vinculacaoService->hasUsuariosNomeColumn()) {
+                $this->db->execute(
+                    'INSERT INTO usuarios (username, nome, email, password_hash, role) VALUES (?, ?, ?, ?, ?)',
+                    [$username, $convite['jogador_nome'], $email, $passwordHash, $convite['role']]
+                );
+            } else {
+                $this->db->execute(
+                    'INSERT INTO usuarios (username, email, password_hash, role) VALUES (?, ?, ?, ?)',
+                    [$username, $email, $passwordHash, $convite['role']]
+                );
+            }
 
-            $userId = $this->db->lastInsertId();
+            $userId = (int)$this->db->lastInsertId();
 
             // Marca convite como usado
             $this->db->execute(
@@ -192,19 +225,24 @@ class ConviteController
                 [$token]
             );
 
-            // Vincula usuário ao jogador
-            $this->db->execute(
-                'UPDATE jogadores SET usuario_id = ? WHERE id = ? AND usuario_id IS NULL',
-                [$userId, $convite['jogador_id']]
+            // Vincula usuário ao jogador via serviço centralizado 1:1
+            $vinculacaoResult = $vinculacaoService->vincularContaAoJogador(
+                (int)$convite['jogador_id'],
+                $userId,
+                'convite_legado',
+                $userId,
+                null,
+                $_SERVER['REMOTE_ADDR'] ?? null,
+                ['skip_notif' => true]
             );
 
             // Cria notificação de boas-vindas para o novo usuário
             NotificacoesController::criar(
                 $this->db,
-                (int)$userId,
+                $userId,
                 'convite',
                 'Bem-vindo ao FutLendas!',
-                "Sua conta foi ativada. Bem-vindo, {$input['username']}! Explore suas estatísticas.",
+                "Sua conta foi ativada. Bem-vindo, {$username}! Explore suas estatísticas.",
                 ['jogador_id' => (int)$convite['jogador_id']]
             );
 
@@ -214,21 +252,14 @@ class ConviteController
             throw $e;
         }
 
-        // Gera JWT para já logar automaticamente (fora da transaction — leitura apenas)
-        $jwtToken = JWT::generate([
-            'userId'    => (int)$userId,
-            'username'  => $input['username'],
-            'role'      => $convite['role'],
-            'jogadorId' => (int)$convite['jogador_id'],
-        ], 86400);
-
         http_response_code(201);
         echo json_encode([
             'message' => 'Conta criada com sucesso!',
-            'token'   => $jwtToken,
+            'token'   => $vinculacaoResult['token'],
             'user'    => [
-                'id'           => (int) $userId,
-                'username'     => $input['username'],
+                'id'           => $userId,
+                'username'     => $username,
+                'name'         => $convite['jogador_nome'],
                 'role'         => $convite['role'],
                 'jogador_id'   => (int) $convite['jogador_id'],
                 'jogador_nome' => $convite['jogador_nome'],

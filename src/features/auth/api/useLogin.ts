@@ -19,6 +19,8 @@ type LoginResponse = {
   user: {
     id: number;
     name: string;
+    nome?: string | null;
+    username?: string;
     email: string | null;
     role: "admin" | "user";
     fotoUrl: string | null;
@@ -37,6 +39,7 @@ export const useGoogleCallbackToken = () => {
       const user: Usuario = {
         id: payload.userId,
         name: payload.username,
+        username: payload.username,
         email: payload.email ?? null,
         role: payload.role === 'admin' ? 'admin' : 'user',
         fotoUrl: null,
@@ -71,7 +74,12 @@ export const useLogin = () => {
       const user: Usuario = {
         id: data.user.id,
         name: data.user.name,
+        nome: data.user.nome ?? data.user.name,
+        username: data.user.username ?? data.user.name,
         email: data.user.email,
+        whatsapp: (data.user as any).whatsapp ?? null,
+        emailVerificado: Boolean((data.user as any).emailVerificado),
+        whatsappVerificado: Boolean((data.user as any).whatsappVerificado),
         role: data.user.role,
         fotoUrl: data.user.fotoUrl,
         jogadorId: data.user.jogadorId ?? null,

@@ -1,7 +1,7 @@
 // Arquivo: src/features/jogadores/components/JogadorCard.tsx
 import { useState, useCallback, memo } from 'react';
 import { motion } from 'framer-motion';
-import { Edit, Trash2, User, Shield, Mail, CheckCircle, XCircle, Crown, Star, ChevronRight } from 'lucide-react';
+import { Edit, Trash2, User, Shield, Mail, CheckCircle, XCircle, Crown, Star, ChevronRight, Clock, Link2, KeyRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Jogador } from '@/@types';
 import { Button } from '@/components/ui/Button';
@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils';
 import { useGerarConvite } from '../api/useGerarConvite';
 import { ConviteModal } from './ConviteModal';
 import { SelecionarTipoUsuarioDialog } from './SelecionarTipoUsuarioDialog';
+import { VincularContaExistenteModal } from './VincularContaExistenteModal';
+import { CodigoVinculacaoModal } from './CodigoVinculacaoModal';
 
 type JogadorCardProps = {
   jogador: Jogador;
@@ -19,6 +21,8 @@ type JogadorCardProps = {
 export const JogadorCard = memo(({ jogador, onDelete, isAdmin = false }: JogadorCardProps) => {
   const [selecionarTipoOpen, setSelecionarTipoOpen] = useState(false);
   const [conviteModalOpen, setConviteModalOpen] = useState(false);
+  const [vincularContaOpen, setVincularContaOpen] = useState(false);
+  const [codigoVinculacaoOpen, setCodigoVinculacaoOpen] = useState(false);
   const gerarConviteMutation = useGerarConvite();
 
   const getInitials = (nome: string) => {
@@ -44,7 +48,8 @@ export const JogadorCard = memo(({ jogador, onDelete, isAdmin = false }: Jogador
     if (result) setConviteModalOpen(true);
   }, [gerarConviteMutation, jogador.id]);
 
-  const temContaAtiva = jogador.usuario?.tem_conta_ativa || false;
+  const temContaAtiva = jogador.status_acesso === 'ativo' || jogador.usuario?.tem_conta_ativa || false;
+  const temConvitePendente = !temContaAtiva && (jogador.status_acesso === 'convite_pendente' || Boolean(jogador.convite_pendente));
   const isJogadorAdmin = jogador.usuario?.role === 'admin';
   const isGoleiro = jogador.posicao === 'goleiro';
 
@@ -102,34 +107,74 @@ export const JogadorCard = memo(({ jogador, onDelete, isAdmin = false }: Jogador
                 )}
                 <span className="text-white/20">•</span>
                 {temContaAtiva ? (
-                  <span className="flex items-center gap-0.5 text-emerald-400">
-                    <CheckCircle size={8} />
-                    {isJogadorAdmin ? <><Crown size={8} className="text-amber-400 ml-0.5" /></> : 'Ativo'}
+                  <span className="flex items-center gap-0.5 text-emerald-400 font-semibold">
+                    <CheckCircle size={9} />
+                    {isJogadorAdmin ? <><Crown size={9} className="text-amber-400 ml-0.5" /> Ativo</> : 'Ativo'}
+                    {jogador.usuario?.username && (
+                      <span className="text-slate-400 font-normal ml-1">@{jogador.usuario.username}</span>
+                    )}
+                  </span>
+                ) : temConvitePendente ? (
+                  <span className="flex items-center gap-0.5 text-amber-400 font-semibold">
+                    <Clock size={9} /> Convite pendente
                   </span>
                 ) : (
-                  <span className="flex items-center gap-0.5 text-red-400">
-                    <XCircle size={8} /> Sem acesso
+                  <span className="flex items-center gap-0.5 text-red-400 font-semibold">
+                    <XCircle size={9} /> Sem acesso
                   </span>
+                )}
+                {jogador.solicitacao_pendente && !temContaAtiva && (
+                  <>
+                    <span className="text-white/20">•</span>
+                    <span className="text-cyan-300 font-semibold">Autorização pend.</span>
+                  </>
                 )}
               </div>
 
               {/* Ações compactas — somente admin */}
               {isAdmin && (
-                <div className="flex items-center gap-1 mt-1.5">
+                <div className="flex items-center flex-wrap gap-1 mt-1.5">
                   {!temContaAtiva && (
-                    <Button onClick={handleGerarConviteClick} disabled={gerarConviteMutation.isPending} size="sm"
-                      className={cn("h-5 px-1.5 text-[9px] font-semibold bg-gradient-to-r rounded", colors.gradient)}>
-                      <Mail size={9} className="mr-0.5" /> CONVITE
-                    </Button>
+                    <>
+                      <Button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setVincularContaOpen(true);
+                        }}
+                        size="sm"
+                        className="h-6 px-2 text-[9px] font-bold bg-gradient-to-r from-[#FF087F] to-[#E0066F] text-white rounded"
+                      >
+                        <Link2 size={9} className="mr-1" /> VINCULAR CONTA EXISTENTE
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setCodigoVinculacaoOpen(true);
+                        }}
+                        variant="outline"
+                        size="sm"
+                        className="h-6 px-1.5 text-[9px] font-semibold border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10 rounded"
+                      >
+                        <KeyRound size={9} className="mr-0.5" /> CÓDIGO
+                      </Button>
+                      <Button onClick={handleGerarConviteClick} disabled={gerarConviteMutation.isPending} size="sm"
+                        className={cn("h-6 px-1.5 text-[9px] font-semibold bg-gradient-to-r rounded", colors.gradient)}>
+                        <Mail size={9} className="mr-0.5" /> CONVITE
+                      </Button>
+                    </>
                   )}
-                  <Button asChild variant="ghost" size="sm" className="h-5 px-1.5 text-[9px] text-cyan-300 hover:text-cyan-200 hover:bg-cyan-500/10 rounded">
+                  <Button asChild variant="ghost" size="sm" className="h-6 px-1.5 text-[9px] text-cyan-300 hover:text-cyan-200 hover:bg-cyan-500/10 rounded">
                     <Link to={`/jogadores/${jogador.id}/edit`}>
                       <Edit size={9} className="mr-0.5" /> EDITAR
                     </Link>
                   </Button>
                   {onDelete && (
                     <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); onDelete(jogador.id); }}
-                      className="h-5 w-5 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded">
+                      className="h-6 w-6 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded">
                       <Trash2 size={9} />
                     </Button>
                   )}
@@ -147,6 +192,17 @@ export const JogadorCard = memo(({ jogador, onDelete, isAdmin = false }: Jogador
 
       <SelecionarTipoUsuarioDialog open={selecionarTipoOpen} onOpenChange={setSelecionarTipoOpen} onSelect={handleTipoSelecionado} jogadorNome={jogador.nome} isLoading={gerarConviteMutation.isPending} />
       <ConviteModal open={conviteModalOpen} onOpenChange={setConviteModalOpen} convite={gerarConviteMutation.data?.convite || null} />
+      <VincularContaExistenteModal
+        open={vincularContaOpen}
+        onOpenChange={setVincularContaOpen}
+        jogador={jogador}
+        onSolicitarConviteSemConta={() => setSelecionarTipoOpen(true)}
+      />
+      <CodigoVinculacaoModal
+        open={codigoVinculacaoOpen}
+        onOpenChange={setCodigoVinculacaoOpen}
+        jogador={jogador}
+      />
     </>
   );
 });

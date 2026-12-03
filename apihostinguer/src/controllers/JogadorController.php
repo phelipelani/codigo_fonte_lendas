@@ -14,6 +14,7 @@
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../utils/HttpError.php';
+require_once __DIR__ . '/../services/VinculacaoJogadorService.php';
 
 class JogadorController
 {
@@ -38,6 +39,10 @@ class JogadorController
             $params[] = $_GET['posicao'];
         }
 
+        $vinculacaoService = new VinculacaoJogadorService($this->db);
+        $hasNome = $vinculacaoService->hasUsuariosNomeColumn();
+        $usuarioNomeSelect = $hasNome ? 'u.nome AS usuarioNome,' : 'NULL AS usuarioNome,';
+
         $sql = "
             SELECT
                 j.id, j.nome, j.posicao, j.nivel,
@@ -45,10 +50,16 @@ class JogadorController
                 j.foto_url     AS fotoUrl,
                 j.avatar_url   AS avatarUrl,
                 j.usuario_id   AS usuarioId,
+                u.username     AS usuarioUsername,
+                {$usuarioNomeSelect}
                 u.role         AS usuarioRole,
-                CASE WHEN u.id IS NOT NULL THEN 1 ELSE 0 END AS temContaAtiva
+                CASE WHEN u.id IS NOT NULL THEN 1 ELSE 0 END AS temContaAtiva,
+                c.id           AS conviteId,
+                c.expira_em    AS conviteExpiraEm,
+                c.role         AS conviteRole
             FROM jogadores j
             LEFT JOIN usuarios u ON u.id = j.usuario_id
+            LEFT JOIN convites c ON c.jogador_id = j.id AND c.usado = 0 AND c.expira_em > NOW()
         ";
 
         if ($where) {
@@ -59,9 +70,65 @@ class JogadorController
 
         $jogadores = $this->db->fetchAll($sql, $params);
 
-        $result = array_map(function ($j) {
+        // Carrega codigos ativos e solicitacoes pendentes de vinculacao (se admin)
+        $authUser = $_REQUEST['authUser'] ?? null;
+        $isAdmin = ($authUser['role'] ?? '') === 'admin';
+        $codigosMap = [];
+        $solicitacoesMap = [];
+
+        if ($isAdmin) {
+            try {
+                $codRows = $this->db->fetchAll("
+                    SELECT jogador_id, codigo_dica, expira_em
+                    FROM jogador_codigos_vinculacao
+                    WHERE usado_em IS NULL AND revogado_em IS NULL AND expira_em > NOW()
+                    ORDER BY id ASC
+                ");
+                foreach ($codRows as $cr) {
+                    $codigosMap[(int)$cr['jogador_id']] = [
+                        'ativo'     => true,
+                        'dica'      => $cr['codigo_dica'],
+                        'expira_em' => $cr['expira_em'],
+                    ];
+                }
+
+                $nomeCol = $hasNome ? 'u.nome AS usuario_nome,' : 'NULL AS usuario_nome,';
+                $solRows = $this->db->fetchAll("
+                    SELECT s.id, s.jogador_id, s.usuario_id, s.modo_autorizacao, s.canal_envio,
+                           s.destino_mascarado, s.expira_em, u.username AS usuario_username, {$nomeCol}
+                           s.criado_em
+                    FROM jogador_vinculacao_solicitacoes s
+                    JOIN usuarios u ON u.id = s.usuario_id
+                    WHERE s.status = 'pendente' AND s.expira_em > NOW()
+                    ORDER BY s.id ASC
+                ");
+                foreach ($solRows as $sr) {
+                    $solicitacoesMap[(int)$sr['jogador_id']] = [
+                        'id'                => (int)$sr['id'],
+                        'usuario_id'        => (int)$sr['usuario_id'],
+                        'usuario_username'  => $sr['usuario_username'],
+                        'usuario_nome'      => $sr['usuario_nome'] ?: $sr['usuario_username'],
+                        'modo_autorizacao'  => $sr['modo_autorizacao'],
+                        'canal_envio'       => $sr['canal_envio'],
+                        'destino_mascarado' => $sr['destino_mascarado'],
+                        'expira_em'         => $sr['expira_em'],
+                    ];
+                }
+            } catch (Throwable $e) {
+                // Fallback seguro caso tabelas de vinculacao ainda nao tenham sido migradas
+            }
+        }
+
+        $result = array_map(function ($j) use ($codigosMap, $solicitacoesMap, $isAdmin) {
+            $jid = (int) $j['id'];
+            $hasAccount = !empty($j['usuarioId']);
+            $hasConvite = !$hasAccount && !empty($j['conviteId']);
+            $statusAcesso = $hasAccount
+                ? 'ativo'
+                : ($hasConvite ? 'convite_pendente' : 'sem_acesso');
+
             return [
-                'id'           => (int) $j['id'],
+                'id'           => $jid,
                 'nome'         => $j['nome'],
                 'posicao'      => $j['posicao'],
                 'nivel'        => (int) $j['nivel'],
@@ -70,8 +137,17 @@ class JogadorController
                 'fotoUrl'      => $j['fotoUrl'],
                 'foto_url'     => $j['fotoUrl'],
                 'avatarUrl'    => $j['avatarUrl'],
-                'usuarioId'    => $j['usuarioId'] ? (int) $j['usuarioId'] : null,
-                'usuario'      => $j['usuarioId'] ? [
+                'usuarioId'    => $hasAccount ? (int) $j['usuarioId'] : null,
+                'usuario_id'   => $hasAccount ? (int) $j['usuarioId'] : null,
+                'status_acesso'    => $statusAcesso,
+                'convite_pendente' => $hasConvite,
+                'convite_expira_em'=> $hasConvite ? $j['conviteExpiraEm'] : null,
+                'codigo_vinculacao_ativo' => $isAdmin ? ($codigosMap[$jid] ?? null) : null,
+                'solicitacao_pendente'    => $isAdmin ? ($solicitacoesMap[$jid] ?? null) : null,
+                'usuario'      => $hasAccount ? [
+                    'id'              => (int) $j['usuarioId'],
+                    'username'        => $j['usuarioUsername'],
+                    'nome'            => $j['usuarioNome'] ?: $j['usuarioUsername'],
                     'role'            => $j['usuarioRole'],
                     'tem_conta_ativa' => (bool) $j['temContaAtiva'],
                 ] : null,
@@ -87,6 +163,10 @@ class JogadorController
     // =========================================================
     public function show(int $id): void
     {
+        $vinculacaoService = new VinculacaoJogadorService($this->db);
+        $hasNome = $vinculacaoService->hasUsuariosNomeColumn();
+        $usuarioNomeSelect = $hasNome ? 'u.nome AS usuarioNome,' : 'NULL AS usuarioNome,';
+
         $jogador = $this->db->fetchOne("
             SELECT
                 j.id, j.nome, j.posicao, j.nivel,
@@ -94,10 +174,15 @@ class JogadorController
                 j.foto_url     AS fotoUrl,
                 j.avatar_url   AS avatarUrl,
                 j.usuario_id   AS usuarioId,
+                u.username     AS usuarioUsername,
+                {$usuarioNomeSelect}
                 u.role         AS usuarioRole,
-                CASE WHEN u.id IS NOT NULL THEN 1 ELSE 0 END AS temContaAtiva
+                CASE WHEN u.id IS NOT NULL THEN 1 ELSE 0 END AS temContaAtiva,
+                c.id           AS conviteId,
+                c.expira_em    AS conviteExpiraEm
             FROM jogadores j
             LEFT JOIN usuarios u ON u.id = j.usuario_id
+            LEFT JOIN convites c ON c.jogador_id = j.id AND c.usado = 0 AND c.expira_em > NOW()
             WHERE j.id = ?
         ", [$id]);
 
@@ -126,6 +211,12 @@ class JogadorController
             'isPeDeRato' => (bool) $t['isPeDeRato'],
         ], $times);
 
+        $hasAccount = !empty($jogador['usuarioId']);
+        $hasConvite = !$hasAccount && !empty($jogador['conviteId']);
+        $statusAcesso = $hasAccount
+            ? 'ativo'
+            : ($hasConvite ? 'convite_pendente' : 'sem_acesso');
+
         http_response_code(200);
         echo json_encode([
             'id'           => (int) $jogador['id'],
@@ -137,8 +228,15 @@ class JogadorController
             'fotoUrl'      => $jogador['fotoUrl'],
             'foto_url'     => $jogador['fotoUrl'],
             'avatarUrl'    => $jogador['avatarUrl'],
-            'usuarioId'    => $jogador['usuarioId'] ? (int) $jogador['usuarioId'] : null,
-            'usuario'      => $jogador['usuarioId'] ? [
+            'usuarioId'    => $hasAccount ? (int) $jogador['usuarioId'] : null,
+            'usuario_id'   => $hasAccount ? (int) $jogador['usuarioId'] : null,
+            'status_acesso'    => $statusAcesso,
+            'convite_pendente' => $hasConvite,
+            'convite_expira_em'=> $hasConvite ? $jogador['conviteExpiraEm'] : null,
+            'usuario'      => $hasAccount ? [
+                'id'              => (int) $jogador['usuarioId'],
+                'username'        => $jogador['usuarioUsername'],
+                'nome'            => $jogador['usuarioNome'] ?: $jogador['usuarioUsername'],
                 'role'            => $jogador['usuarioRole'],
                 'tem_conta_ativa' => (bool) $jogador['temContaAtiva'],
             ] : null,
@@ -170,67 +268,72 @@ class JogadorController
         $nivel       = isset($input['nivel']) ? max(0, min(10, (int) $input['nivel'])) : 5;
         $jogaRecuado = !empty($input['joga_recuado']) || !empty($input['jogarRecuado']);
         $fotoUrl     = $input['foto_url'] ?? $input['fotoUrl'] ?? null;
-        $usuarioId   = $input['usuarioId'] ?? $input['usuario_id'] ?? null;
 
+        // Segurança: nunca vincula conta arbitrariamente na criação do jogador
         $this->db->execute(
-            'INSERT INTO jogadores (nome, posicao, nivel, joga_recuado, foto_url, usuario_id) VALUES (?, ?, ?, ?, ?, ?)',
-            [$input['nome'], $input['posicao'], $nivel, $jogaRecuado ? 1 : 0, $fotoUrl, $usuarioId]
+            'INSERT INTO jogadores (nome, posicao, nivel, joga_recuado, foto_url, usuario_id) VALUES (?, ?, ?, ?, ?, NULL)',
+            [$input['nome'], $input['posicao'], $nivel, $jogaRecuado ? 1 : 0, $fotoUrl]
         );
 
         $newId = (int) $this->db->lastInsertId();
 
         http_response_code(201);
         echo json_encode([
-            'id'           => $newId,
-            'nome'         => $input['nome'],
-            'posicao'      => $input['posicao'],
-            'nivel'        => $nivel,
-            'jogarRecuado' => $jogaRecuado,
-            'joga_recuado' => $jogaRecuado,
-            'fotoUrl'      => $fotoUrl,
-            'foto_url'     => $fotoUrl,
-            'avatarUrl'    => null,
-            'usuarioId'    => $usuarioId ? (int) $usuarioId : null,
-            'usuario'      => null,
+            'id'               => $newId,
+            'nome'             => $input['nome'],
+            'posicao'          => $input['posicao'],
+            'nivel'            => $nivel,
+            'jogarRecuado'     => $jogaRecuado,
+            'joga_recuado'     => $jogaRecuado,
+            'fotoUrl'          => $fotoUrl,
+            'foto_url'         => $fotoUrl,
+            'avatarUrl'        => null,
+            'usuarioId'        => null,
+            'usuario_id'       => null,
+            'status_acesso'    => 'sem_acesso',
+            'convite_pendente' => false,
+            'usuario'          => null,
         ], JSON_UNESCAPED_UNICODE);
     }
 
     // =========================================================
-    // PUT /jogadores/{id} — edição completa
+    // PUT /jogadores/{id} — edição controlada (admin ou próprio dono)
     // =========================================================
     public function update(int $id): void
     {
-        $jogador = $this->db->fetchOne('SELECT id FROM jogadores WHERE id = ?', [$id]);
+        $authUser = $_REQUEST['authUser'] ?? null;
+        if (!$authUser || empty($authUser['userId'])) {
+            throw new HttpError('Não autorizado.', 401);
+        }
+
+        $jogador = $this->db->fetchOne('SELECT id, usuario_id FROM jogadores WHERE id = ?', [$id]);
         if (!$jogador) {
             throw new HttpError('Jogador não encontrado.', 404);
         }
 
+        $isAdmin = ($authUser['role'] ?? '') === 'admin';
+        $isOwner = !empty($jogador['usuario_id']) && (int)$jogador['usuario_id'] === (int)$authUser['userId'];
+
+        if (!$isAdmin && !$isOwner) {
+            throw new HttpError('Sem permissão para editar este jogador.', 403);
+        }
+
         $input  = $this->getJsonInput();
+
+        // Segurança: proíbe alteração direta de usuario_id via PUT /jogadores/{id}
+        if (array_key_exists('usuario_id', $input) || array_key_exists('usuarioId', $input)) {
+            throw new HttpError(
+                'Alteração direta de usuario_id não é permitida. Utilize o fluxo oficial de vinculação.',
+                403
+            );
+        }
+
         $fields = [];
         $params = [];
 
         if (isset($input['nome'])) {
             $fields[] = 'nome = ?';
-            $params[] = $input['nome'];
-        }
-
-        if (isset($input['posicao'])) {
-            if (!in_array($input['posicao'], ['linha', 'goleiro'])) {
-                throw new HttpError('Posição inválida.', 400);
-            }
-            $fields[] = 'posicao = ?';
-            $params[] = $input['posicao'];
-        }
-
-        if (isset($input['nivel'])) {
-            $fields[] = 'nivel = ?';
-            $params[] = max(0, min(10, (int) $input['nivel']));
-        }
-
-        if (isset($input['joga_recuado']) || isset($input['jogarRecuado'])) {
-            $val      = $input['joga_recuado'] ?? $input['jogarRecuado'];
-            $fields[] = 'joga_recuado = ?';
-            $params[] = $val ? 1 : 0;
+            $params[] = trim((string)$input['nome']);
         }
 
         if (isset($input['foto_url']) || isset($input['fotoUrl'])) {
@@ -238,9 +341,33 @@ class JogadorController
             $params[] = $input['foto_url'] ?? $input['fotoUrl'];
         }
 
-        if (array_key_exists('usuario_id', $input) || array_key_exists('usuarioId', $input)) {
-            $fields[] = 'usuario_id = ?';
-            $params[] = $input['usuario_id'] ?? $input['usuarioId'];
+        // Campos técnicos exclusivos de administrador
+        if ($isAdmin) {
+            if (isset($input['posicao'])) {
+                if (!in_array($input['posicao'], ['linha', 'goleiro'])) {
+                    throw new HttpError('Posição inválida.', 400);
+                }
+                $fields[] = 'posicao = ?';
+                $params[] = $input['posicao'];
+            }
+
+            if (isset($input['nivel'])) {
+                $fields[] = 'nivel = ?';
+                $params[] = max(0, min(10, (int) $input['nivel']));
+            }
+
+            if (isset($input['joga_recuado']) || isset($input['jogarRecuado'])) {
+                $val      = $input['joga_recuado'] ?? $input['jogarRecuado'];
+                $fields[] = 'joga_recuado = ?';
+                $params[] = $val ? 1 : 0;
+            }
+        } elseif (
+            isset($input['posicao']) ||
+            isset($input['nivel']) ||
+            isset($input['joga_recuado']) ||
+            isset($input['jogarRecuado'])
+        ) {
+            throw new HttpError('Apenas administradores podem alterar atributos técnicos.', 403);
         }
 
         if (empty($fields)) {

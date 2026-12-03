@@ -4,7 +4,7 @@ import api from '@/api';
 
 export interface Notificacao {
   id: number;
-  tipo: 'convite' | 'rodada_nova' | 'mvp' | 'resultado';
+  tipo: 'convite' | 'rodada_nova' | 'mvp' | 'resultado' | 'vinculacao' | 'vinculacao_pendente';
   titulo: string;
   mensagem: string;
   lida: boolean;
