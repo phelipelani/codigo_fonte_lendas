@@ -13,6 +13,7 @@ require_once __DIR__ . '/../src/utils/RateLimiter.php';
 require_once __DIR__ . '/../src/controllers/AuthController.php';
 require_once __DIR__ . '/../src/services/VinculacaoJogadorService.php';
 require_once __DIR__ . '/../src/controllers/VinculacaoController.php';
+require_once __DIR__ . '/../src/controllers/JogadorController.php';
 
 $db = Database::getInstance();
 $svc = new VinculacaoJogadorService($db);
@@ -385,6 +386,165 @@ try {
         'RateLimit Admin Contas: Excesso por IP retorna HTTP 429'
     );
 
+    // =========================================================================
+    // 4. COMPATIBILIDADE SEGURA PUT /jogadores/{id} (JogadorController::update)
+    // =========================================================================
+    $db->execute(
+        "INSERT INTO usuarios (username, nome, email, whatsapp, password_hash, role, ativo)
+         VALUES (?, ?, ?, ?, ?, 'user', 1)",
+        ["hard_owner_{$suffix}", "Titular Jogador", "hard_owner_{$suffix}@test.local", "5512999980003", password_hash('123456', PASSWORD_BCRYPT)]
+    );
+    $ownerUserId = (int)$db->lastInsertId();
+    $createdUserIds[] = $ownerUserId;
+
+    $db->execute(
+        "INSERT INTO usuarios (username, nome, email, whatsapp, password_hash, role, ativo)
+         VALUES (?, ?, ?, ?, ?, 'user', 1)",
+        ["hard_other_{$suffix}", "Outro Usuario", "hard_other_{$suffix}@test.local", "5512999980004", password_hash('123456', PASSWORD_BCRYPT)]
+    );
+    $otherUserId = (int)$db->lastInsertId();
+    $createdUserIds[] = $otherUserId;
+
+    $db->execute(
+        "INSERT INTO jogadores (nome, posicao, nivel, joga_recuado, usuario_id) VALUES (?, 'linha', 5, 0, ?)",
+        ["Jog Vinculado {$suffix}", $ownerUserId]
+    );
+    $linkedJogId = (int)$db->lastInsertId();
+    $createdPlayerIds[] = $linkedJogId;
+
+    $db->execute(
+        "INSERT INTO jogadores (nome, posicao, nivel, joga_recuado, usuario_id) VALUES (?, 'linha', 4, 0, NULL)",
+        ["Jog Livre {$suffix}"]
+    );
+    $unlinkedJogId = (int)$db->lastInsertId();
+    $createdPlayerIds[] = $unlinkedJogId;
+
+    $jogController = new JogadorController($db);
+    $runJogUpdate = static function (int $jogId, array $payload) use ($jogController): array {
+        ob_start();
+        try {
+            $jogController->update($jogId, $payload);
+            $out = ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
+        return json_decode((string)$out, true) ?? [];
+    };
+
+    // Caso 1: Admin edita nome e posicao sem enviar usuario_id
+    $_REQUEST['authUser'] = ['userId' => $adminId, 'role' => 'admin'];
+    $resp1 = $runJogUpdate($linkedJogId, ['nome' => "Jog Editado 1 {$suffix}", 'posicao' => 'goleiro', 'nivel' => 7]);
+    $row1 = $db->fetchOne('SELECT nome, posicao, nivel, usuario_id FROM jogadores WHERE id = ?', [$linkedJogId]);
+    assertTrue(
+        ($resp1['nome'] ?? '') === "Jog Editado 1 {$suffix}"
+        && $row1['nome'] === "Jog Editado 1 {$suffix}"
+        && $row1['posicao'] === 'goleiro'
+        && (int)$row1['nivel'] === 7
+        && (int)$row1['usuario_id'] === $ownerUserId,
+        'Jogador Update 1: Admin edita nome, posicao e nivel sem enviar usuario_id'
+    );
+
+    // Caso 2: Frontend antigo envia usuario_id com o mesmo valor do banco (int, string numerica e camelCase)
+    $resp2a = $runJogUpdate($linkedJogId, ['nome' => "Jog Legacy Int {$suffix}", 'usuario_id' => $ownerUserId]);
+    $resp2b = $runJogUpdate($linkedJogId, ['nome' => "Jog Legacy Str {$suffix}", 'usuario_id' => (string)$ownerUserId]);
+    $resp2c = $runJogUpdate($linkedJogId, ['nome' => "Jog Legacy Camel {$suffix}", 'usuarioId' => " {$ownerUserId} "]);
+    $row2 = $db->fetchOne('SELECT nome, usuario_id FROM jogadores WHERE id = ?', [$linkedJogId]);
+    assertTrue(
+        ($resp2a['usuarioId'] ?? null) === $ownerUserId
+        && ($resp2b['usuarioId'] ?? null) === $ownerUserId
+        && ($resp2c['nome'] ?? '') === "Jog Legacy Camel {$suffix}"
+        && $row2['nome'] === "Jog Legacy Camel {$suffix}"
+        && (int)$row2['usuario_id'] === $ownerUserId,
+        'Jogador Update 2: Aceita usuario_id/usuarioId identico ao banco (int e string numerica) sem alterar vinculo'
+    );
+
+    // Caso 3: Frontend tenta alterar usuario_id (outro id, string invalida, 0, booleano)
+    foreach ([
+        ['label' => 'outro ID int', 'payload' => ['nome' => 'Tentativa A', 'usuario_id' => $otherUserId]],
+        ['label' => 'outro ID string', 'payload' => ['nome' => 'Tentativa B', 'usuario_id' => (string)$otherUserId]],
+        ['label' => 'string nao numerica', 'payload' => ['nome' => 'Tentativa C', 'usuario_id' => "{$ownerUserId}abc"]],
+        ['label' => 'valor zero', 'payload' => ['nome' => 'Tentativa D', 'usuario_id' => 0]],
+        ['label' => 'booleano true', 'payload' => ['nome' => 'Tentativa E', 'usuario_id' => true]],
+        ['label' => 'camelCase divergente', 'payload' => ['nome' => 'Tentativa F', 'usuarioId' => $otherUserId]],
+    ] as $case3) {
+        assertThrowsHttp(
+            fn() => $runJogUpdate($linkedJogId, $case3['payload']),
+            403,
+            "Jogador Update 3: Bloqueia alteracao de usuario_id ({$case3['label']})"
+        );
+    }
+    $row3 = $db->fetchOne('SELECT nome, usuario_id FROM jogadores WHERE id = ?', [$linkedJogId]);
+    assertTrue(
+        $row3['nome'] === "Jog Legacy Camel {$suffix}" && (int)$row3['usuario_id'] === $ownerUserId,
+        'Jogador Update 3: Banco permanece intacto apos tentativas bloqueadas'
+    );
+
+    // Caso 4: Frontend tenta desvincular enviando NULL ou string vazia em jogador vinculado
+    foreach ([
+        ['label' => 'usuario_id=null', 'payload' => ['nome' => 'Tentativa Null', 'usuario_id' => null]],
+        ['label' => 'usuario_id=""', 'payload' => ['nome' => 'Tentativa Empty', 'usuario_id' => '']],
+        ['label' => 'usuarioId=null', 'payload' => ['nome' => 'Tentativa CamelNull', 'usuarioId' => null]],
+    ] as $case4) {
+        assertThrowsHttp(
+            fn() => $runJogUpdate($linkedJogId, $case4['payload']),
+            403,
+            "Jogador Update 4: Bloqueia desvinculacao via PUT ({$case4['label']})"
+        );
+    }
+    $row4 = $db->fetchOne('SELECT usuario_id FROM jogadores WHERE id = ?', [$linkedJogId]);
+    assertTrue(
+        (int)$row4['usuario_id'] === $ownerUserId,
+        'Jogador Update 4: Vinculo do jogador preservado apos tentativa de NULL'
+    );
+
+    // Caso 5: Jogador sem vinculo continua editavel (sem campo e com null/"" legado), mas nao aceita vincular via PUT
+    $resp5a = $runJogUpdate($unlinkedJogId, ['nome' => "Jog Livre Edit {$suffix}", 'posicao' => 'goleiro']);
+    $resp5b = $runJogUpdate($unlinkedJogId, ['nome' => "Jog Livre Null {$suffix}", 'usuario_id' => null]);
+    $resp5c = $runJogUpdate($unlinkedJogId, ['nome' => "Jog Livre Empty {$suffix}", 'usuario_id' => '']);
+    assertThrowsHttp(
+        fn() => $runJogUpdate($unlinkedJogId, ['nome' => 'Tentativa Vincular', 'usuario_id' => $otherUserId]),
+        403,
+        'Jogador Update 5: Bloqueia tentativa de vincular jogador livre via PUT'
+    );
+    $row5 = $db->fetchOne('SELECT nome, posicao, usuario_id FROM jogadores WHERE id = ?', [$unlinkedJogId]);
+    assertTrue(
+        ($resp5a['nome'] ?? '') === "Jog Livre Edit {$suffix}"
+        && ($resp5b['nome'] ?? '') === "Jog Livre Null {$suffix}"
+        && ($resp5c['nome'] ?? '') === "Jog Livre Empty {$suffix}"
+        && $row5['nome'] === "Jog Livre Empty {$suffix}"
+        && $row5['posicao'] === 'goleiro'
+        && $row5['usuario_id'] === null,
+        'Jogador Update 5: Jogador sem vinculo editado normalmente sem alterar usuario_id'
+    );
+
+    // Caso 6: Usuario sem permissao continua bloqueado; dono pode editar proprio nome mas nao atributos tecnicos
+    $_REQUEST['authUser'] = ['userId' => $otherUserId, 'role' => 'user'];
+    assertThrowsHttp(
+        fn() => $runJogUpdate($linkedJogId, ['nome' => 'Invasor']),
+        403,
+        'Jogador Update 6: Usuario comum sem vinculo bloqueado em PUT'
+    );
+    $_REQUEST['authUser'] = ['userId' => $ownerUserId, 'role' => 'user'];
+    assertThrowsHttp(
+        fn() => $runJogUpdate($linkedJogId, ['posicao' => 'linha']),
+        403,
+        'Jogador Update 6: Dono nao-admin bloqueado de alterar atributos tecnicos'
+    );
+    $resp6Owner = $runJogUpdate($linkedJogId, ['nome' => "Jog Owner Edit {$suffix}", 'usuario_id' => $ownerUserId]);
+    assertTrue(
+        ($resp6Owner['nome'] ?? '') === "Jog Owner Edit {$suffix}",
+        'Jogador Update 6: Dono edita proprio nome mantendo usuario_id compativel'
+    );
+
+    // Caso 7: Fluxo oficial de vinculacao continua funcionando via VinculacaoJogadorService
+    $codigoOficial = $svc->gerarCodigoVinculacao($unlinkedJogId, $adminId, 24);
+    $vincRes = $svc->confirmarAutoVinculacao($otherUserId, $unlinkedJogId, $codigoOficial['codigo'], '127.0.0.1');
+    $row7 = $db->fetchOne('SELECT usuario_id FROM jogadores WHERE id = ?', [$unlinkedJogId]);
+    assertTrue(
+        (int)($vincRes['user']['jogadorId'] ?? 0) === $unlinkedJogId && (int)$row7['usuario_id'] === $otherUserId,
+        'Jogador Update 7: Fluxo oficial de vinculacao via VinculacaoJogadorService segue operando normalmente'
+    );
+
     echo "\nResumo: {$passed} passaram, {$failed} falharam.\n";
     if ($failed > 0) {
         exit(1);
@@ -402,12 +562,14 @@ try {
     }
     if (!empty($createdPlayerIds)) {
         $ph = implode(',', array_fill(0, count($createdPlayerIds), '?'));
+        $db->execute("DELETE FROM jogador_codigos_vinculacao WHERE jogador_id IN ({$ph})", $createdPlayerIds);
         $db->execute("DELETE FROM jogador_vinculacao_solicitacoes WHERE jogador_id IN ({$ph})", $createdPlayerIds);
         $db->execute("DELETE FROM vinculacao_auditoria WHERE jogador_id IN ({$ph})", $createdPlayerIds);
         $db->execute("DELETE FROM jogadores WHERE id IN ({$ph})", $createdPlayerIds);
     }
     if (!empty($createdUserIds)) {
         $ph = implode(',', array_fill(0, count($createdUserIds), '?'));
+        $db->execute("DELETE FROM notificacoes WHERE usuario_id IN ({$ph})", $createdUserIds);
         $db->execute("DELETE FROM usuario_verificacao_contatos WHERE usuario_id IN ({$ph})", $createdUserIds);
         $db->execute("DELETE FROM usuarios WHERE id IN ({$ph})", $createdUserIds);
     }

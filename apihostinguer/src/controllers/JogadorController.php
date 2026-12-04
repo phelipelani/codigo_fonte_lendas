@@ -20,9 +20,9 @@ class JogadorController
 {
     private $db;
 
-    public function __construct()
+    public function __construct(?Database $db = null)
     {
-        $this->db = Database::getInstance();
+        $this->db = $db ?? Database::getInstance();
     }
 
     // =========================================================
@@ -299,7 +299,7 @@ class JogadorController
     // =========================================================
     // PUT /jogadores/{id} — edição controlada (admin ou próprio dono)
     // =========================================================
-    public function update(int $id): void
+    public function update(int $id, ?array $inputOverride = null): void
     {
         $authUser = $_REQUEST['authUser'] ?? null;
         if (!$authUser || empty($authUser['userId'])) {
@@ -318,15 +318,14 @@ class JogadorController
             throw new HttpError('Sem permissão para editar este jogador.', 403);
         }
 
-        $input  = $this->getJsonInput();
+        $input = $inputOverride ?? $this->getJsonInput();
+        $storedUsuarioId = ($jogador['usuario_id'] !== null && $jogador['usuario_id'] !== '')
+            ? (int)$jogador['usuario_id']
+            : null;
 
-        // Segurança: proíbe alteração direta de usuario_id via PUT /jogadores/{id}
-        if (array_key_exists('usuario_id', $input) || array_key_exists('usuarioId', $input)) {
-            throw new HttpError(
-                'Alteração direta de usuario_id não é permitida. Utilize o fluxo oficial de vinculação.',
-                403
-            );
-        }
+        // Compatibilidade segura: aceita usuario_id/usuarioId apenas quando identico ao valor atual (ignora);
+        // qualquer tentativa de vincular, desvincular ou trocar o vinculo retorna HTTP 403.
+        self::assertCompatibleUsuarioId($input, $storedUsuarioId);
 
         $fields = [];
         $params = [];
@@ -906,6 +905,49 @@ class JogadorController
     }
 
     // =========================================================
+    /**
+     * Verifica compatibilidade segura de usuario_id/usuarioId enviado em PUT /jogadores/{id}.
+     * Valores idênticos ao vínculo atual são ignorados; qualquer divergência lança HTTP 403.
+     */
+    public static function assertCompatibleUsuarioId(array $input, ?int $storedUsuarioId): void
+    {
+        foreach (['usuario_id', 'usuarioId'] as $key) {
+            if (!array_key_exists($key, $input)) {
+                continue;
+            }
+            $norm = self::normalizeComparableUsuarioId($input[$key]);
+            if (!$norm['valid'] || $norm['value'] !== $storedUsuarioId) {
+                throw new HttpError(
+                    'Alteração direta de usuario_id não é permitida. Utilize o fluxo oficial de vinculação.',
+                    403
+                );
+            }
+        }
+    }
+
+    private static function normalizeComparableUsuarioId(mixed $raw): array
+    {
+        if ($raw === null) {
+            return ['valid' => true, 'value' => null];
+        }
+        if (is_int($raw)) {
+            return $raw > 0
+                ? ['valid' => true, 'value' => $raw]
+                : ['valid' => false, 'value' => null];
+        }
+        if (is_string($raw)) {
+            $trimmed = trim($raw);
+            if ($trimmed === '') {
+                return ['valid' => true, 'value' => null];
+            }
+            if (preg_match('/^[1-9]\d*$/', $trimmed) === 1) {
+                return ['valid' => true, 'value' => (int)$trimmed];
+            }
+            return ['valid' => false, 'value' => null];
+        }
+        return ['valid' => false, 'value' => null];
+    }
+
     private function getJsonInput(): array
     {
         return json_decode(file_get_contents('php://input'), true) ?? [];

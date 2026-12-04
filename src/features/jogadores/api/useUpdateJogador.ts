@@ -13,12 +13,23 @@ import { JogadorFormSchema } from '../components/JogadorForm';
 // 1. Define o que a API espera
 type UpdateJogadorPayload = z.infer<typeof JogadorFormSchema>;
 
-// 2. A função de mutação
+// 2. A função de mutação (envia apenas atributos esportivos permitidos; nunca usuario_id)
 const updateJogador = async ({
   id,
-  ...jogadorData
+  nome,
+  posicao,
+  nivel,
+  joga_recuado,
+  foto_url,
 }: UpdateJogadorPayload & { id: number }): Promise<Jogador> => {
-  const { data } = await api.put(`/jogadores/${id}`, jogadorData);
+  const payload = {
+    nome,
+    posicao,
+    nivel,
+    joga_recuado,
+    ...(foto_url !== undefined ? { foto_url } : {}),
+  };
+  const { data } = await api.put(`/jogadores/${id}`, payload);
   return data;
 };
 
