@@ -111,6 +111,10 @@ require_once __DIR__ . '/../src/controllers/LigaController.php';
 require_once __DIR__ . '/../src/controllers/AlbumController.php';
 require_once __DIR__ . '/../src/controllers/BetsController.php';
 require_once __DIR__ . '/../src/controllers/DashboardController.php';
+require_once __DIR__ . '/../src/services/CarteiraService.php';
+require_once __DIR__ . '/../src/services/MercadoPagoService.php';
+require_once __DIR__ . '/../src/services/FinanceiroRecargaService.php';
+require_once __DIR__ . '/../src/controllers/FinanceiroRecargaController.php';
 
 // Tratamento de erros
 function sendApiError(Throwable $e): void
@@ -2103,6 +2107,49 @@ try {
     if ($path === '/conta/contatos/confirmar-verificacao' && $method === 'POST') {
         AuthMiddleware::handle();
         (new VinculacaoController())->confirmarVerificacaoContato(); exit;
+    }
+
+    // =========================================================
+    // MODULO FINANCEIRO — RECARGAS PIX (MERCADO PAGO ORDERS) & EXTRATO
+    // =========================================================
+    if ($path === '/financeiro/pacotes' && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new FinanceiroRecargaController())->pacotes(); exit;
+    }
+    if ($path === '/financeiro/carteira' && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new FinanceiroRecargaController())->carteira(); exit;
+    }
+    if ($path === '/financeiro/extrato' && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new FinanceiroRecargaController())->extrato(); exit;
+    }
+    if ($path === '/financeiro/recargas' && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new FinanceiroRecargaController())->minhasRecargas(); exit;
+    }
+    if ($path === '/financeiro/recargas' && $method === 'POST') {
+        AuthMiddleware::handle();
+        (new FinanceiroRecargaController())->criarRecarga(); exit;
+    }
+    if (preg_match('#^/financeiro/recargas/(\d+)$#', $path, $m) && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new FinanceiroRecargaController())->consultarRecarga((int)$m[1]); exit;
+    }
+    if (preg_match('#^/financeiro/recargas/(\d+)/cancelar$#', $path, $m) && $method === 'POST') {
+        AuthMiddleware::handle();
+        (new FinanceiroRecargaController())->cancelarRecarga((int)$m[1]); exit;
+    }
+    if ($path === '/webhooks/mercadopago/orders' && $method === 'POST') {
+        (new FinanceiroRecargaController())->webhookOrders(); exit;
+    }
+    if ($path === '/admin/financeiro/recargas' && $method === 'GET') {
+        AuthMiddleware::isAdmin();
+        (new FinanceiroRecargaController())->adminListar(); exit;
+    }
+    if (preg_match('#^/admin/financeiro/recargas/(\d+)$#', $path, $m) && $method === 'GET') {
+        AuthMiddleware::isAdmin();
+        (new FinanceiroRecargaController())->adminDetalhe((int)$m[1]); exit;
     }
 
     // =========================================================

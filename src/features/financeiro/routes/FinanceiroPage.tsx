@@ -1,18 +1,19 @@
 import * as React from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { parseApiDate } from '@/lib/utils';
 import {
   Wallet, Link2, Link2Off, RefreshCw,
-  TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight,
-  Clock, CheckCircle2, XCircle, AlertCircle,
+  TrendingUp, ArrowUpRight, ArrowDownRight,
+  Clock, CheckCircle2, XCircle, AlertCircle, QrCode,
 } from 'lucide-react';
 import {
   useMpStatus, useMpSaldo, useMpResumo, useMpTransacoes,
   useMpOAuthUrl, useMpDesconectar,
   type MpTransacao, type MpResumoMes,
 } from '../api/financeiroApi';
+import { PainelRecargasAdmin } from '../components/PainelRecargasAdmin';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -39,6 +40,7 @@ const STATUS_MAP: Record<string, { label: string; color: string; icon: React.Rea
 
 export const FinanceiroPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [aba, setAba] = useState<'recargas' | 'conta_mp'>('recargas');
 
   const statusQ   = useMpStatus();
   const conectado = statusQ.data?.conectado ?? false;
@@ -114,7 +116,7 @@ export const FinanceiroPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          {conectado && (
+          {aba === 'conta_mp' && conectado && (
             <button
               onClick={handleAtualizar}
               className="p-2 rounded-lg hover:bg-white/5 text-slate-400 border border-slate-700/50"
@@ -123,7 +125,7 @@ export const FinanceiroPage: React.FC = () => {
               <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
           )}
-          {!statusQ.isLoading && (
+          {aba === 'conta_mp' && !statusQ.isLoading && (
             conectado ? (
               <button
                 onClick={handleDesconectar}
@@ -147,7 +149,35 @@ export const FinanceiroPage: React.FC = () => {
         </div>
       </div>
 
-      {/* ── Conta não conectada ───────────────────────────── */}
+      {/* ── Abas Financeiro ───────────────────────────────── */}
+      <div className="inline-flex rounded-xl bg-slate-900/80 p-1 border border-slate-700/50">
+        <button
+          type="button"
+          onClick={() => setAba('recargas')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-colors ${
+            aba === 'recargas' ? 'bg-emerald-500 text-black' : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <QrCode className="w-3.5 h-3.5" />
+          Recargas LendaCoins (Pix)
+        </button>
+        <button
+          type="button"
+          onClick={() => setAba('conta_mp')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-colors ${
+            aba === 'conta_mp' ? 'bg-green-600 text-white' : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <Wallet className="w-3.5 h-3.5" />
+          Conta Mercado Pago
+        </button>
+      </div>
+
+      {aba === 'recargas' ? (
+        <PainelRecargasAdmin />
+      ) : (
+        <>
+          {/* ── Conta não conectada ───────────────────────────── */}
       {!conectado && !statusQ.isLoading && (
         <div className="rounded-xl border border-slate-700/50 bg-slate-900/30 p-8 text-center space-y-4">
           <div className="w-14 h-14 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center mx-auto">
@@ -263,6 +293,8 @@ export const FinanceiroPage: React.FC = () => {
           <p className="text-xs text-slate-600 text-center">
             MP ID: {statusQ.data?.mp_user_id} · Conectado em {fmtData(statusQ.data?.atualizado_em)}
           </p>
+        </>
+      )}
         </>
       )}
     </div>

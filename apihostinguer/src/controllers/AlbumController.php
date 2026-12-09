@@ -33,6 +33,7 @@
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../utils/HttpError.php';
+require_once __DIR__ . '/../services/CarteiraService.php';
 
 class AlbumController
 {
@@ -45,9 +46,9 @@ class AlbumController
     private const PACOTE_TAMANHO = 5;       // figurinhas por pacote
     private const ANTI_FRUSTRACAO = 10;     // pacotes sem lendária → próxima garante 1
 
-    public function __construct()
+    public function __construct(?Database $db = null)
     {
-        $this->db = Database::getInstance();
+        $this->db = $db ?? Database::getInstance();
     }
 
     // =========================================================
@@ -361,38 +362,56 @@ class AlbumController
     public function comprarPacote(): void
     {
         $uid = $this->authUserId();
-        
-        // Config: Preco do pacote em Lendacoins
-        $precoPacote = 75.00; 
-        
+        $res = $this->comprarPacoteParaUsuario($uid);
+        $this->ok([
+            'message'    => $res['message'],
+            'novo_saldo' => $res['novo_saldo'],
+        ]);
+    }
+
+    /**
+     * Executa a compra transacional de 1 pacote fechado usando a carteira oficial (`bets_carteira`).
+     */
+    public function comprarPacoteParaUsuario(int $uid): array
+    {
+        // Config: Preco do pacote em LendaCoins
+        $precoPacote = '75.00';
+        $carteiraService = new CarteiraService($this->db);
+        $pdo = $this->db->getConnection();
+
         try {
             $this->db->beginTransaction();
-            
-            // Verifica saldo na bets_carteira com FOR UPDATE para lock
-            $carteira = $this->db->fetchOne("SELECT usuario_id, saldo FROM bets_carteira WHERE usuario_id = ? FOR UPDATE", [$uid]);
-            
-            if (!$carteira || (float)$carteira['saldo'] < $precoPacote) {
-                $this->db->rollBack();
-                throw new HttpError('Saldo de Lendacoins insuficiente. Você precisa de ' . $precoPacote . ' Lendacoins para comprar 1 pacote.', 400);
-                return;
-            }
-            
-            // Desconta o saldo
-            $this->db->execute("UPDATE bets_carteira SET saldo = saldo - ? WHERE usuario_id = ?", [$precoPacote, $uid]);
-            
-            // Cria o pacote
+
+            // Cria o pacote primeiro para registrar referencia unica no extrato
             $this->db->execute(
                 "INSERT INTO album_pacotes (usuario_id, tipo, motivo, status) VALUES (?, ?, ?, ?)",
                 [$uid, 'comprado', 'Comprado na Lojinha', 'fechado']
             );
-            
+            $pacoteId = (int)$this->db->lastInsertId();
+
+            // Debita na carteira oficial (`bets_carteira`) com FOR UPDATE e grava extrato oficial
+            $debito = $carteiraService->debitarDentroTransacao(
+                $uid,
+                $precoPacote,
+                'compra_pacote',
+                "Compra de 1 pacote de figurinhas (#{$pacoteId})",
+                'album_pacote',
+                (string)$pacoteId,
+                "album_pacote:{$pacoteId}",
+                $uid
+            );
+
             $this->db->commit();
-            
-            $novoSaldo = (float)$carteira['saldo'] - $precoPacote;
-            $this->ok(['message' => 'Pacote comprado com sucesso!', 'novo_saldo' => $novoSaldo]);
-            
-        } catch (\Exception $e) {
-            $this->db->rollBack();
+
+            return [
+                'message'    => 'Pacote comprado com sucesso!',
+                'novo_saldo' => $debito['saldo_numero'],
+                'pacote_id'  => $pacoteId,
+            ];
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $this->db->rollBack();
+            }
             throw $e;
         }
     }

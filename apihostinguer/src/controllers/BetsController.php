@@ -2,8 +2,19 @@
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../middleware/AuthMiddleware.php';
+require_once __DIR__ . '/../services/CarteiraService.php';
 
 class BetsController {
+
+    private Database $db;
+    private $pdo;
+    private CarteiraService $carteiraService;
+
+    public function __construct(?Database $db = null) {
+        $this->db = $db ?? Database::getInstance();
+        $this->pdo = $this->db->getConnection();
+        $this->carteiraService = new CarteiraService($this->db);
+    }
 
     public function adminAddSaldo() {
         $user = $_REQUEST['authUser'] ?? null;
@@ -14,25 +25,59 @@ class BetsController {
         }
 
         $input = json_decode(file_get_contents('php://input'), true);
-        $usuarioId = $input['usuario_id'] ?? null;
-        $valor = (float)($input['valor'] ?? 0);
+        $usuarioId = (int)($input['usuario_id'] ?? 0);
+        $valorRaw = $input['valor'] ?? 0;
 
-        if (!$usuarioId || $valor <= 0) {
+        try {
+            $valorCents = CarteiraService::parseToCentesimos(is_numeric($valorRaw) ? (string)$valorRaw : '');
+        } catch (\Throwable $e) {
+            $valorCents = 0;
+        }
+
+        if ($usuarioId <= 0 || $valorCents <= 0) {
             http_response_code(400);
             echo json_encode(["error" => "Usuário ou valor inválido."]);
             return;
         }
 
-        $stmt = $this->pdo->prepare("UPDATE bets_carteira SET saldo = saldo + ? WHERE usuario_id = ?");
-        $stmt->execute([$valor, $usuarioId]);
+        $motivo = trim((string)($input['motivo'] ?? 'Ajuste administrativo de LendaCoins'));
+        $adminId = (int)($user['userId'] ?? 0);
+        $ip = $_SERVER['REMOTE_ADDR'] ?? null;
 
-        echo json_encode(["success" => true, "message" => "Saldo adicionado com sucesso!"]);
-    }
+        try {
+            $this->pdo->beginTransaction();
+            $res = $this->carteiraService->creditarDentroTransacao(
+                $usuarioId,
+                CarteiraService::formatCentesimos($valorCents),
+                'ajuste_admin_credito',
+                $motivo,
+                'admin_ajuste',
+                null,
+                null,
+                $adminId > 0 ? $adminId : null
+            );
+            $this->carteiraService->registrarAuditoriaAdmin(
+                $adminId,
+                'admin_add_saldo',
+                $usuarioId,
+                null,
+                ['valor_lendacoins' => CarteiraService::formatCentesimos($valorCents), 'motivo' => $motivo],
+                $ip
+            );
+            $this->pdo->commit();
 
-    private $pdo;
-    
-    public function __construct() {
-        $this->pdo = Database::getInstance()->getConnection();
+            echo json_encode([
+                "success"    => true,
+                "message"    => "Saldo adicionado com sucesso!",
+                "novo_saldo" => $res['saldo_numero'],
+            ]);
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            http_response_code(500);
+            echo json_encode(["error" => "Erro ao adicionar saldo."]);
+        }
     }
 
     // Calcula fatorial
@@ -440,15 +485,8 @@ class BetsController {
 
     public function getCarteira() {
         $user = $_REQUEST['authUser'] ?? null;
-        $stmt = $this->pdo->prepare("SELECT * FROM bets_carteira WHERE usuario_id = ?");
-        $stmt->execute([$user['userId']]);
-        $carteira = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$carteira) {
-            echo json_encode(["saldo" => 0, "lucro_prejuizo_total" => 0]);
-        } else {
-            echo json_encode($carteira);
-        }
+        $carteira = $this->carteiraService->obterCarteira((int)($user['userId'] ?? 0));
+        echo json_encode($carteira);
     }
 
     public function fazerAposta() {
@@ -458,28 +496,26 @@ class BetsController {
         $valorApostado = $input['valor'] ?? 0;
         $opcoes = $input['opcoes'] ?? []; 
 
-        if ($valorApostado <= 0 || empty($opcoes)) {
+        if (!is_numeric($valorApostado) || (float)$valorApostado <= 0 || empty($opcoes)) {
             http_response_code(400);
             echo json_encode(["error" => "Valor invalido ou nenhuma selecao feita"]);
             return;
         }
 
         try {
+            $valorCents = CarteiraService::parseToCentesimos(number_format((float)$valorApostado, 2, '.', ''));
+        } catch (\Throwable $e) {
+            $valorCents = 0;
+        }
+        if ($valorCents <= 0) {
+            http_response_code(400);
+            echo json_encode(["error" => "Valor invalido ou nenhuma selecao feita"]);
+            return;
+        }
+        $valorFormatado = CarteiraService::formatCentesimos($valorCents);
+
+        try {
             $this->pdo->beginTransaction();
-
-            $stmtSaldo = $this->pdo->prepare("SELECT saldo FROM bets_carteira WHERE usuario_id = ? FOR UPDATE");
-            $stmtSaldo->execute([$user['userId']]);
-            $carteira = $stmtSaldo->fetch();
-
-            if (!$carteira || $carteira['saldo'] < $valorApostado) {
-                $this->pdo->rollBack();
-                http_response_code(400);
-                echo json_encode(["error" => "Saldo insuficiente"]);
-                return;
-            }
-
-            $stmtDesc = $this->pdo->prepare("UPDATE bets_carteira SET saldo = saldo - ? WHERE usuario_id = ?");
-            $stmtDesc->execute([$valorApostado, $user['userId']]);
 
             $inQuery = implode(',', array_fill(0, count($opcoes), '?'));
             $stmtOps = $this->pdo->prepare("
@@ -619,11 +655,11 @@ class BetsController {
                 $oddTotal *= $oddDaOpcao;
             }
 
-            $retornoPotencial = $valorApostado * $oddTotal;
+            $retornoPotencial = ((float)$valorFormatado) * $oddTotal;
 
             $stmtBilhete = $this->pdo->prepare("INSERT INTO bets_bilhetes (usuario_id, valor_apostado, odd_total, retorno_potencial, status, created_at) VALUES (?, ?, ?, ?, 'pendente', NOW())");
-            $stmtBilhete->execute([$user['userId'], $valorApostado, $oddTotal, $retornoPotencial]);
-            $bilheteId = $this->pdo->lastInsertId();
+            $stmtBilhete->execute([$user['userId'], $valorFormatado, $oddTotal, $retornoPotencial]);
+            $bilheteId = (int)$this->pdo->lastInsertId();
 
             foreach ($opcoesDB as $op) {
                 $oddMomento = $oddsPorOpcao[$op['id']] ?? $op['odd'];
@@ -631,10 +667,29 @@ class BetsController {
                 $stmtPerna->execute([$bilheteId, $op['id'], $oddMomento]);
             }
 
+            $debito = $this->carteiraService->debitarDentroTransacao(
+                (int)$user['userId'],
+                $valorFormatado,
+                'aposta_debito',
+                "Aposta no bilhete #{$bilheteId}",
+                'bets_bilhete',
+                (string)$bilheteId,
+                "aposta_debito:bilhete:{$bilheteId}",
+                (int)$user['userId']
+            );
+
             $this->pdo->commit();
-            echo json_encode(["success" => true, "bilhete_id" => $bilheteId, "novo_saldo" => $carteira['saldo'] - $valorApostado]);
+            echo json_encode(["success" => true, "bilhete_id" => $bilheteId, "novo_saldo" => $debito['saldo_numero']]);
+        } catch (HttpError $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            http_response_code($e->getStatusCode());
+            echo json_encode(["error" => $e->getStatusCode() === 400 ? "Saldo insuficiente" : $e->getMessage()]);
         } catch (Exception $e) {
-            $this->pdo->rollBack();
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
             http_response_code(500);
             echo json_encode(["error" => "Falha ao registrar aposta", "details" => $e->getMessage()]);
         }
@@ -866,11 +921,25 @@ class BetsController {
             $stmtBilhetes->execute([$id]);
             $bilhetesCancelados = $stmtBilhetes->fetchAll(PDO::FETCH_ASSOC);
 
-            // 2. Cancelar esses bilhetes e devolver o dinheiro
+            // 2. Cancelar esses bilhetes e devolver o dinheiro via CarteiraService
             foreach ($bilhetesCancelados as $bilhete) {
-                // Devolve saldo
-                $stmtRefund = $this->pdo->prepare("UPDATE bets_carteira SET saldo = saldo + ? WHERE usuario_id = ?");
-                $stmtRefund->execute([$bilhete['valor_apostado'], $bilhete['usuario_id']]);
+                $stmtLock = $this->pdo->prepare("SELECT status FROM bets_bilhetes WHERE id = ? LIMIT 1 FOR UPDATE");
+                $stmtLock->execute([$bilhete['bilhete_id']]);
+                $locked = $stmtLock->fetch(PDO::FETCH_ASSOC);
+                if (!$locked || $locked['status'] !== 'pendente') {
+                    continue;
+                }
+
+                $this->carteiraService->creditarDentroTransacao(
+                    (int)$bilhete['usuario_id'],
+                    (string)$bilhete['valor_apostado'],
+                    'estorno_aposta',
+                    "Estorno por exclusão do mercado #{$id} (bilhete #{$bilhete['bilhete_id']})",
+                    'bets_bilhete',
+                    (string)$bilhete['bilhete_id'],
+                    "estorno_mercado:{$id}:bilhete:{$bilhete['bilhete_id']}",
+                    isset($user['userId']) ? (int)$user['userId'] : null
+                );
 
                 // Marca como cancelado
                 $stmtCancel = $this->pdo->prepare("UPDATE bets_bilhetes SET status = 'cancelado_reembolsado' WHERE id = ?");
@@ -1255,21 +1324,71 @@ class BetsController {
                     }
                 }
 
+                $stmtLockBilhete = $this->pdo->prepare("SELECT status, usuario_id, valor_apostado, odd_total FROM bets_bilhetes WHERE id = ? LIMIT 1 FOR UPDATE");
+                $stmtLockBilhete->execute([$bilhete['id']]);
+                $bilheteLocked = $stmtLockBilhete->fetch(PDO::FETCH_ASSOC);
+                if (!$bilheteLocked) {
+                    continue;
+                }
+
+                $statusAntigo = $bilheteLocked['status'];
+                $usuarioBilheteId = (int)$bilheteLocked['usuario_id'];
                 $novoStatus = $bilheteVenceu ? 'ganhou' : 'perdeu';
-                $premio = (float)$bilhete['valor_apostado'] * (float)$bilhete['odd_total'];
+                $aposta = round((float)$bilheteLocked['valor_apostado'], 2);
+                $premio = round($aposta * (float)$bilheteLocked['odd_total'], 2);
 
                 if ($statusAntigo !== $novoStatus) {
+                    $apostaFmt = number_format($aposta, 2, '.', '');
+                    $premioFmt = number_format($premio, 2, '.', '');
+                    $negApostaFmt = number_format(-$aposta, 2, '.', '');
+                    $negPremioFmt = number_format(-$premio, 2, '.', '');
+                    $lucroFmt = number_format($premio - $aposta, 2, '.', '');
+
                     if ($statusAntigo === 'ganhou' && $novoStatus === 'perdeu') {
-                        $this->pdo->prepare("UPDATE bets_carteira SET saldo = saldo - ?, lucro_prejuizo_total = lucro_prejuizo_total - ? WHERE usuario_id = ?")->execute([$premio, $premio, $bilhete['usuario_id']]);
+                        $this->carteiraService->debitarDentroTransacao(
+                            $usuarioBilheteId,
+                            $premioFmt,
+                            'aposta_reversao_debito',
+                            "Reversão de prêmio do bilhete #{$bilhete['id']} após revisão da rodada #{$rodadaId}",
+                            'bets_bilhete',
+                            (string)$bilhete['id'],
+                            null,
+                            isset($user['userId']) ? (int)$user['userId'] : null,
+                            ['rodada_id' => (int)$rodadaId, 'transicao' => 'ganhou->perdeu'],
+                            true,
+                            $negPremioFmt
+                        );
                     }
                     if ($statusAntigo === 'perdeu' && $novoStatus === 'ganhou') {
-                        $this->pdo->prepare("UPDATE bets_carteira SET saldo = saldo + ?, lucro_prejuizo_total = lucro_prejuizo_total + ? WHERE usuario_id = ?")->execute([$premio, $premio, $bilhete['usuario_id']]);
+                        $this->carteiraService->creditarDentroTransacao(
+                            $usuarioBilheteId,
+                            $premioFmt,
+                            'aposta_premio',
+                            "Prêmio do bilhete #{$bilhete['id']} após revisão da rodada #{$rodadaId}",
+                            'bets_bilhete',
+                            (string)$bilhete['id'],
+                            null,
+                            isset($user['userId']) ? (int)$user['userId'] : null,
+                            ['rodada_id' => (int)$rodadaId, 'transicao' => 'perdeu->ganhou'],
+                            $premioFmt
+                        );
                     }
                     if ($statusAntigo === 'pendente') {
                         if ($novoStatus === 'ganhou') {
-                            $this->pdo->prepare("UPDATE bets_carteira SET saldo = saldo + ?, lucro_prejuizo_total = lucro_prejuizo_total + ? WHERE usuario_id = ?")->execute([$premio, $premio - $bilhete['valor_apostado'], $bilhete['usuario_id']]);
+                            $this->carteiraService->creditarDentroTransacao(
+                                $usuarioBilheteId,
+                                $premioFmt,
+                                'aposta_premio',
+                                "Prêmio do bilhete #{$bilhete['id']} (rodada #{$rodadaId})",
+                                'bets_bilhete',
+                                (string)$bilhete['id'],
+                                "aposta_premio:bilhete:{$bilhete['id']}",
+                                isset($user['userId']) ? (int)$user['userId'] : null,
+                                ['rodada_id' => (int)$rodadaId, 'aposta' => $apostaFmt, 'premio' => $premioFmt],
+                                $lucroFmt
+                            );
                         } else {
-                            $this->pdo->prepare("UPDATE bets_carteira SET lucro_prejuizo_total = lucro_prejuizo_total - ? WHERE usuario_id = ?")->execute([$bilhete['valor_apostado'], $bilhete['usuario_id']]);
+                            $this->carteiraService->atualizarLucroPrejuizoDentroTransacao($usuarioBilheteId, $negApostaFmt);
                         }
                     }
 
@@ -1403,8 +1522,16 @@ class BetsController {
             // CASO 1: Cancelamento com Reembolso Total
             if ($cancelar || empty($opcaoVencedoraId)) {
                 foreach ($bilhetes as $b) {
-                    $this->pdo->prepare("UPDATE bets_carteira SET saldo = saldo + ? WHERE usuario_id = ?")
-                        ->execute([$b['valor_apostado'], $b['usuario_id']]);
+                    $this->carteiraService->creditarDentroTransacao(
+                        (int)$b['usuario_id'],
+                        (string)$b['valor_apostado'],
+                        'estorno_aposta',
+                        "Estorno de bolão de pote #{$mercadoId} cancelado (bilhete #{$b['bilhete_id']})",
+                        'bets_bilhete',
+                        (string)$b['bilhete_id'],
+                        "pote_cancel:{$mercadoId}:bilhete:{$b['bilhete_id']}",
+                        isset($user['userId']) ? (int)$user['userId'] : null
+                    );
                     $this->pdo->prepare("UPDATE bets_bilhetes SET status = 'cancelado_reembolsado' WHERE id = ?")
                         ->execute([$b['bilhete_id']]);
                     $this->pdo->prepare("UPDATE bets_bilhete_opcoes SET status_resultado = 'reembolsado' WHERE bilhete_id = ?")
@@ -1456,8 +1583,16 @@ class BetsController {
             // Se ninguém apostou na opção vencedora: REEMBOLSAR TODOS!
             if ($totalVencedores <= 0) {
                 foreach ($bilhetes as $b) {
-                    $this->pdo->prepare("UPDATE bets_carteira SET saldo = saldo + ? WHERE usuario_id = ?")
-                        ->execute([$b['valor_apostado'], $b['usuario_id']]);
+                    $this->carteiraService->creditarDentroTransacao(
+                        (int)$b['usuario_id'],
+                        (string)$b['valor_apostado'],
+                        'estorno_aposta',
+                        "Estorno de bolão de pote #{$mercadoId} sem vencedores (bilhete #{$b['bilhete_id']})",
+                        'bets_bilhete',
+                        (string)$b['bilhete_id'],
+                        "pote_sem_vencedor:{$mercadoId}:bilhete:{$b['bilhete_id']}",
+                        isset($user['userId']) ? (int)$user['userId'] : null
+                    );
                     $this->pdo->prepare("UPDATE bets_bilhetes SET status = 'cancelado_reembolsado' WHERE id = ?")
                         ->execute([$b['bilhete_id']]);
                     $this->pdo->prepare("UPDATE bets_bilhete_opcoes SET status_resultado = 'reembolsado' WHERE bilhete_id = ?")
@@ -1480,13 +1615,20 @@ class BetsController {
                 $aposta = (float)$v['valor_apostado'];
                 $fatia = $aposta / $totalVencedores;
                 $premio = round($fatia * $poteTotal, 2);
-                $lucro = $premio - $aposta;
+                $lucro = round($premio - $aposta, 2);
 
-                $this->pdo->prepare("
-                    UPDATE bets_carteira 
-                    SET saldo = saldo + ?, lucro_prejuizo_total = lucro_prejuizo_total + ? 
-                    WHERE usuario_id = ?
-                ")->execute([$premio, $lucro, $v['usuario_id']]);
+                $this->carteiraService->creditarDentroTransacao(
+                    (int)$v['usuario_id'],
+                    number_format($premio, 2, '.', ''),
+                    'aposta_premio',
+                    "Prêmio bolão de pote #{$mercadoId} (bilhete #{$v['bilhete_id']})",
+                    'bets_bilhete',
+                    (string)$v['bilhete_id'],
+                    "pote_premio:{$mercadoId}:bilhete:{$v['bilhete_id']}",
+                    isset($user['userId']) ? (int)$user['userId'] : null,
+                    ['mercado_id' => (int)$mercadoId, 'pote_total' => $poteTotal, 'aposta' => $aposta],
+                    number_format($lucro, 2, '.', '')
+                );
 
                 $this->pdo->prepare("
                     UPDATE bets_bilhetes 
@@ -1503,13 +1645,12 @@ class BetsController {
 
             // Processar perdedores
             foreach ($perdedores as $p) {
-                $aposta = (float)$p['valor_apostado'];
+                $aposta = round((float)$p['valor_apostado'], 2);
 
-                $this->pdo->prepare("
-                    UPDATE bets_carteira 
-                    SET lucro_prejuizo_total = lucro_prejuizo_total - ? 
-                    WHERE usuario_id = ?
-                ")->execute([$aposta, $p['usuario_id']]);
+                $this->carteiraService->atualizarLucroPrejuizoDentroTransacao(
+                    (int)$p['usuario_id'],
+                    number_format(-$aposta, 2, '.', '')
+                );
 
                 $this->pdo->prepare("
                     UPDATE bets_bilhetes 
