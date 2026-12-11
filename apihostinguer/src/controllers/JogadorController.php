@@ -306,7 +306,7 @@ class JogadorController
             throw new HttpError('Não autorizado.', 401);
         }
 
-        $jogador = $this->db->fetchOne('SELECT id, usuario_id FROM jogadores WHERE id = ?', [$id]);
+        $jogador = $this->db->fetchOne('SELECT id, usuario_id, foto_url FROM jogadores WHERE id = ?', [$id]);
         if (!$jogador) {
             throw new HttpError('Jogador não encontrado.', 404);
         }
@@ -329,6 +329,7 @@ class JogadorController
 
         $fields = [];
         $params = [];
+        $fotoAlterada = false;
 
         if (isset($input['nome'])) {
             $fields[] = 'nome = ?';
@@ -336,8 +337,10 @@ class JogadorController
         }
 
         if (isset($input['foto_url']) || isset($input['fotoUrl'])) {
+            $novaFoto = $input['foto_url'] ?? $input['fotoUrl'];
+            $fotoAlterada = $novaFoto !== ($jogador['foto_url'] ?? null);
             $fields[] = 'foto_url = ?';
-            $params[] = $input['foto_url'] ?? $input['fotoUrl'];
+            $params[] = $novaFoto;
         }
 
         // Campos técnicos exclusivos de administrador
@@ -375,6 +378,17 @@ class JogadorController
 
         $params[] = $id;
         $this->db->execute('UPDATE jogadores SET ' . implode(', ', $fields) . ' WHERE id = ?', $params);
+
+        if ($fotoAlterada) {
+            try {
+                $this->db->execute(
+                    'UPDATE jogador_vestiario_config SET foto_fundo_removido = 0, foto_recortada_url = NULL WHERE jogador_id = ?',
+                    [$id]
+                );
+            } catch (Throwable $ignore) {
+                // Bancos de teste isolados podem não ter a tabela auxiliar do Vestiário
+            }
+        }
 
         $updated = $this->db->fetchOne("
             SELECT j.*, u.role AS usuarioRole,
@@ -784,7 +798,7 @@ class JogadorController
     // PUT /jogadores/{id}/vestiario-config
     // Persistência das preferências do jogador no backend
     // =========================================================
-    public function updateVestiarioConfig(int $id): void
+    public function updateVestiarioConfig(int $id, ?array $inputOverride = null): void
     {
         $jogador = $this->db->fetchOne("SELECT id, usuario_id, nivel FROM jogadores WHERE id = ?", [$id]);
         if (!$jogador) {
@@ -792,15 +806,18 @@ class JogadorController
         }
 
         $authUser = $_REQUEST['authUser'] ?? null;
-        if ($authUser) {
-            $isAdmin = ($authUser['role'] ?? '') === 'admin';
-            $isOwner = isset($authUser['jogadorId']) && (int)$authUser['jogadorId'] === $id;
-            if (!$isAdmin && !$isOwner) {
-                throw new HttpError('Acesso não autorizado para alterar as preferências deste jogador.', 403);
-            }
+        if (!$authUser || empty($authUser['userId'])) {
+            throw new HttpError('Não autorizado.', 401);
         }
 
-        $body = $this->getJsonInput();
+        $isAdmin = ($authUser['role'] ?? '') === 'admin';
+        $isOwner = (!empty($jogador['usuario_id']) && (int)$jogador['usuario_id'] === (int)$authUser['userId'])
+            || (isset($authUser['jogadorId']) && (int)$authUser['jogadorId'] === $id);
+        if (!$isAdmin && !$isOwner) {
+            throw new HttpError('Acesso não autorizado para alterar as preferências deste jogador.', 403);
+        }
+
+        $body = $inputOverride ?? $this->getJsonInput();
 
         // 1. Validação e autorização de Brasão por Nível Mínimo (11 Brasões Oficiais)
         $brasoesNivelMinimo = [
@@ -827,10 +844,11 @@ class JogadorController
             $brasaoId = 'brasao_0';
         }
 
-        $nivelJogador = (int)($jogador['nivel'] ?? 1);
-        $nivelExigido = $brasoesNivelMinimo[$brasaoId];
+        $nivelJogador   = max(1, (int)($jogador['nivel'] ?? 1));
+        $nivelExigido   = $brasoesNivelMinimo[$brasaoId];
+        $isBrasaoPadrao = in_array($brasaoId, ['brasao_0', 'brasao_padrao'], true);
 
-        if ($nivelJogador < $nivelExigido) {
+        if (!$isBrasaoPadrao && $nivelJogador < $nivelExigido) {
             throw new HttpError("Você precisa atingir o nível {$nivelExigido} para desbloquear este brasão. Seu nível atual é {$nivelJogador}.", 403);
         }
 

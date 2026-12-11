@@ -3,7 +3,7 @@
 import React, { memo, useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Users, Trophy, ChevronDown, ChevronRight, X, Flame } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, isFormatoCopa } from '@/lib/utils';
 
 export interface CompeticaoTag {
   id: number;
@@ -277,7 +277,7 @@ export const ChampionDuosTable = memo(
                               title={comp.nome}
                               className={cn(
                                 'px-2 py-0.5 rounded-lg text-[10px] font-sport font-bold uppercase tracking-wider border',
-                                comp.formato === 'copa'
+                                isFormatoCopa(comp.formato)
                                   ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                                   : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300'
                               )}
@@ -398,7 +398,7 @@ export const ChampionDuosTable = memo(
                                   title={comp.nome}
                                   className={cn(
                                     'px-1.5 py-0.5 rounded text-[10px] font-sport font-bold border',
-                                    comp.formato === 'copa'
+                                    isFormatoCopa(comp.formato)
                                       ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                                       : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300'
                                   )}

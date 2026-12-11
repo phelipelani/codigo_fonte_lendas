@@ -1,12 +1,12 @@
 import { memo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CalendarDays, Trophy, Shield, ChevronRight, Clock, CheckCircle2, X } from 'lucide-react';
-import { formatDateYear, cn } from '@/lib/utils';
+import { formatDateYear, cn, isFormatoCopa } from '@/lib/utils';
 
 export const CompetitionHistory = memo(({ historico }: { historico: any[] }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const qtdCampeonatos = historico.filter(h => h.status === 'finalizado' || h.campeao_nome).length;
-  const qtdCopas = historico.filter(h => (h.formato === 'copa' || h.formato === 'mata_mata') && (h.status === 'finalizado' || h.campeao_nome)).length;
+  const qtdCopas = historico.filter(h => isFormatoCopa(h.formato) && (h.status === 'finalizado' || h.campeao_nome)).length;
 
   return (
     <motion.div
@@ -54,7 +54,7 @@ export const CompetitionHistory = memo(({ historico }: { historico: any[] }) => 
           </h4>
           <div className="space-y-2">
             {historico.slice(0, 5).map((h) => {
-              const isCopa = h.formato === 'copa' || h.formato === 'mata_mata';
+              const isCopa = isFormatoCopa(h.formato);
               const isEmAndamento = h.status === 'em_andamento' || h.status === 'ativo' || (!h.campeao_nome && h.status !== 'finalizado');
 
               return (
@@ -139,7 +139,7 @@ export const CompetitionHistory = memo(({ historico }: { historico: any[] }) => 
 
               <div className="overflow-y-auto space-y-2 pr-1 custom-scrollbar flex-1">
                 {historico.map((h) => {
-                  const isCopa = h.formato === 'copa' || h.formato === 'mata_mata';
+                  const isCopa = isFormatoCopa(h.formato);
                   const isEmAndamento = h.status === 'em_andamento' || h.status === 'ativo' || (!h.campeao_nome && h.status !== 'finalizado');
 
                   return (

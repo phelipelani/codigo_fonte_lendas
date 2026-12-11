@@ -161,4 +161,13 @@ export function formatTime(value: string | Date | null | undefined): string {
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');
   return `${hours}:${minutes}`;
+}
+
+/**
+ * Indica se o formato da competição representa uma Copa/Mata-Mata
+ * (incluindo subformatos dinâmicos como `copa_5_semi_classica`).
+ */
+export function isFormatoCopa(formato: string | null | undefined): boolean {
+  const f = String(formato ?? '').trim().toLowerCase().replace(/-/g, '_');
+  return f.startsWith('copa') || f === 'mata_mata' || f === 'grupos';
 }

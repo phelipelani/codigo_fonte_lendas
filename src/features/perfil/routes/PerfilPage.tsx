@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 
 import { useAuthStore } from '@/store/useAuthStore';
 import api from '@/api';
-import { calcOverall } from '../components/raritySystem';
+import { calcOverall, getRarity } from '../components/raritySystem';
 import { VestiarioHeader } from '../components/VestiarioHeader';
 import { PlayerHeroCard, VestiarioConfigData } from '../components/PlayerHeroCard';
 import { VestiarioKpisGrid } from '../components/VestiarioKpisGrid';
@@ -112,8 +112,28 @@ export default function PerfilPage() {
       if (foto_url) payload.foto_url = foto_url;
       await api.put(`/jogadores/${targetId}`, payload);
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      if (variables.foto_url && targetId) {
+        try {
+          const storageKey = `futlendas_vestiario_${targetId}`;
+          const saved = localStorage.getItem(storageKey);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            localStorage.setItem(
+              storageKey,
+              JSON.stringify({
+                ...parsed,
+                foto_fundo_removido: false,
+                foto_recortada_url: null,
+              }),
+            );
+          }
+        } catch {
+          /* ignore */
+        }
+      }
       queryClient.invalidateQueries({ queryKey: ['perfil', targetId] });
+      queryClient.invalidateQueries({ queryKey: ['jogadores'] });
       setIsEditingProfile(false);
       toast.success('Perfil atualizado com sucesso!');
     },
@@ -141,6 +161,11 @@ export default function PerfilPage() {
   const overallData = useMemo(() => {
     return calcOverall(perfil?.stats);
   }, [perfil?.stats]);
+
+  const rarityAccent = useMemo(
+    () => getRarity(perfil?.stats).accentColor || '#FF087F',
+    [perfil?.stats],
+  );
 
   // 5. Configurações Cosméticas de Vestiário (Backend + LocalStorage fallback)
   const vestiarioConfig: VestiarioConfigData = useMemo(() => {
@@ -441,13 +466,13 @@ export default function PerfilPage() {
       {/* Modal 3: Edição Básica de Foto e Nome */}
       {isEditingProfile && (
         <EditProfileModal
-          isOpen={isEditingProfile}
+          acc={rarityAccent}
+          editNome={editNome}
+          setEditNome={setEditNome}
+          editFoto={editFoto}
+          setEditFoto={setEditFoto}
           onClose={() => setIsEditingProfile(false)}
-          nome={editNome}
-          fotoUrl={editFoto}
           onSave={handleSaveProfile}
-          onChangeNome={setEditNome}
-          onChangeFoto={setEditFoto}
           isPending={profileMutation.isPending}
         />
       )}

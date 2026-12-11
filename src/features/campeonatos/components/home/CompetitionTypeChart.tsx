@@ -5,9 +5,10 @@ export const CompetitionTypeChart = memo(({ campeonatos }: Props) => {
   const stats = useMemo(() => {
     const s = { 'pontos_corridos': 0, 'copa': 0, 'mata_mata': 0, 'outros': 0 };
     campeonatos.forEach(c => {
-      if (c.formato === 'pontos_corridos') s['pontos_corridos']++;
-      else if (c.formato === 'copa') s['copa']++;
-      else if (c.formato === 'mata_mata') s['mata_mata']++;
+      const f = String(c.formato ?? '').trim().toLowerCase().replace(/-/g, '_');
+      if (f === 'pontos_corridos' || f === 'liga') s['pontos_corridos']++;
+      else if (f.startsWith('copa')) s['copa']++;
+      else if (f === 'mata_mata' || f === 'grupos') s['mata_mata']++;
       else s['outros']++;
     });
     return s;

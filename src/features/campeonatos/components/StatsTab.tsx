@@ -10,6 +10,7 @@ import {
   Swords, TrendingDown, Target, ShieldCheck, ChevronRight, AlertTriangle,
 } from 'lucide-react';
 import { cn, getApiDateTimestamp, formatDateDayMonth } from '@/lib/utils';
+import { compareArtilheiros, compareGarcons, compareZagueiros } from '@/lib/rankingTiebreakers';
 
 interface Props { campeonatoId: number; }
 type OrdenacaoCampo = 'pontos' | 'gols' | 'assistencias' | 'vitorias' | 'jogos' | 'empates' | 'derrotas' | 'cartoes_amarelos' | 'cartoes_azuis' | 'cartoes_vermelhos';
@@ -215,11 +216,11 @@ const TimeCard = memo(({ time, todosJogadores, todosGoleiros, todosTimesTotais, 
 
   // Destaques — sem filtro de >0 para sempre mostrar alguém
   const artilheiro = useMemo(
-    () => [...jogadoresDoTime].sort((a, b) => b.gols - a.gols)[0] ?? null,
+    () => [...jogadoresDoTime].sort(compareArtilheiros)[0] ?? null,
     [jogadoresDoTime],
   );
   const top3Garcons = useMemo(
-    () => [...jogadoresDoTime].sort((a, b) => b.assistencias - a.assistencias).slice(0, 3),
+    () => [...jogadoresDoTime].sort(compareGarcons).slice(0, 3),
     [jogadoresDoTime],
   );
   const ponteiro = useMemo(
@@ -632,8 +633,8 @@ export function StatsTab({ campeonatoId }: Props) {
     const maxJogos  = Math.max(...ranking.map((j: any) => Number(j.jogos)), 1);
     // Quando filtrado por rodada todos têm 1 jogo — sem mínimo de jogos
     const minJogos  = rodadaSelecionada ? 1 : Math.ceil(maxJogos * 0.5);
-    const artilheiros = [...ranking].sort((a, b) => b.gols - a.gols || b.pontos - a.pontos).slice(0, 5);
-    const garcons     = [...ranking].sort((a, b) => b.assistencias - a.assistencias || b.pontos - a.pontos).slice(0, 5);
+    const artilheiros = [...ranking].sort(compareArtilheiros).slice(0, 5);
+    const garcons     = [...ranking].sort(compareGarcons).slice(0, 5);
     const pontuacao   = [...ranking].sort((a, b) => b.pontos - a.pontos).slice(0, 5);
     const peDeRato    = [...ranking].filter(j => Number(j.jogos) >= minJogos).sort((a, b) => a.pontos - b.pontos).slice(0, 5);
 
@@ -673,18 +674,34 @@ export function StatsTab({ campeonatoId }: Props) {
         prev.jogos        += Number(z.jogos ?? 0);
         prev.clean_sheets += Number(z.clean_sheets ?? 0);
         prev.pontos       += Number(z.pontos ?? 0);
+        prev.assistencias += Number(z.assistencias ?? 0);
+        prev.gols         += Number(z.gols ?? 0);
+        prev.vitorias     += Number(z.vitorias ?? 0);
+        prev.empates      += Number(z.empates ?? 0);
+        prev.derrotas     += Number(z.derrotas ?? 0);
         if (!prev._times.includes(z.time_nome)) prev._times.push(z.time_nome);
         prev.time_nome = prev._times.join(', ');
       } else {
-        zagueirosMap.set(id, { ...z, jogos: Number(z.jogos ?? 0), clean_sheets: Number(z.clean_sheets ?? 0), pontos: Number(z.pontos ?? 0), _times: [z.time_nome] });
+        zagueirosMap.set(id, {
+          ...z,
+          jogos:        Number(z.jogos ?? 0),
+          clean_sheets: Number(z.clean_sheets ?? 0),
+          pontos:       Number(z.pontos ?? 0),
+          assistencias: Number(z.assistencias ?? 0),
+          gols:         Number(z.gols ?? 0),
+          vitorias:     Number(z.vitorias ?? 0),
+          empates:      Number(z.empates ?? 0),
+          derrotas:     Number(z.derrotas ?? 0),
+          _times:       [z.time_nome],
+        });
       }
     }
-    const zagueirosUnificados = Array.from(zagueirosMap.values());
+    const zagueirosUnificados = Array.from(zagueirosMap.values()).sort(compareZagueiros);
 
     // Melhor goleiro: mais pontos (CS + V/E/D)
     const melhorGoleiro = [...goleirosUnificados].sort((a, b) => b.pontos - a.pontos || a.media_gols - b.media_gols).slice(0, 5);
-    // Melhor zagueiro: mais clean sheets, depois pontos
-    const melhorZagueiro = [...zagueirosUnificados].sort((a, b) => b.clean_sheets - a.clean_sheets || b.pontos - a.pontos).slice(0, 5);
+    // Melhor zagueiro: clean sheets -> % por partida -> pontos -> assistências -> gols
+    const melhorZagueiro = zagueirosUnificados.slice(0, 5);
 
     return { ranking, artilheiros, garcons, pontuacao, peDeRato, goleiros: goleirosUnificados, zagueiros: zagueirosUnificados, timesUnicos, confrontosTimes: confrontos_times, melhorGoleiro, melhorZagueiro };
   }, [data, rodadaSelecionada]);
@@ -693,8 +710,8 @@ export function StatsTab({ campeonatoId }: Props) {
     if (!processados) return [];
     return [...processados.ranking].sort((a, b) => {
       switch (ordenacao) {
-        case 'gols':         return b.gols - a.gols || b.pontos - a.pontos;
-        case 'assistencias': return b.assistencias - a.assistencias || b.pontos - a.pontos;
+        case 'gols':         return compareArtilheiros(a, b);
+        case 'assistencias': return compareGarcons(a, b);
         case 'vitorias':     return b.vitorias - a.vitorias || b.pontos - a.pontos;
         case 'jogos':        return b.jogos - a.jogos || b.pontos - a.pontos;
         case 'empates':      return b.empates - a.empates || b.pontos - a.pontos;

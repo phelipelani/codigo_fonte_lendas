@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../utils/HttpError.php';
+require_once __DIR__ . '/../utils/Pontos.php';
 
 class TimeController
 {
@@ -18,6 +19,7 @@ class TimeController
 
     public function index(): void
     {
+        $sqlEhCopa = Pontos::sqlIsFormatoCopa('c.formato');
         $times = $this->db->fetchAll("
             SELECT t.id, t.nome, t.logo_url AS logoUrl, t.criado_em AS criadoEm,
                    (SELECT j.id FROM time_jogadores tj
@@ -33,8 +35,8 @@ class TimeController
                     WHERE tj.time_id = t.id AND tj.is_capitao = 1
                     LIMIT 1) AS foto_capitao,
                    (SELECT COUNT(*) FROM time_jogadores WHERE time_id = t.id) AS total_jogadores,
-                   (SELECT COUNT(*) FROM campeonatos c WHERE c.time_campeao_id = t.id AND c.formato = 'copa') AS copas,
-                   (SELECT COUNT(*) FROM campeonatos c WHERE c.time_campeao_id = t.id AND c.formato = 'liga') AS ligas,
+                   (SELECT COUNT(*) FROM campeonatos c WHERE c.time_campeao_id = t.id AND {$sqlEhCopa}) AS copas,
+                   (SELECT COUNT(*) FROM campeonatos c WHERE c.time_campeao_id = t.id AND NOT {$sqlEhCopa}) AS ligas,
                    (SELECT COUNT(*) FROM campeonatos c WHERE c.time_campeao_id = t.id) AS titulos
             FROM times t
             ORDER BY t.nome ASC

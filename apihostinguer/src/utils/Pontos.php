@@ -501,4 +501,22 @@ class Pontos
     {
         return self::TITULO_PONTOS_CORRIDOS;
     }
+
+    /**
+     * Indica se o campo `campeonatos.formato` representa uma Copa/Mata-Mata
+     * (incluindo subformatos dinâmicos como `copa_5_semi_classica`).
+     */
+    public static function isFormatoCopa(?string $formato): bool
+    {
+        $f = strtolower(trim((string)($formato ?? '')));
+        return $f !== '' && (str_starts_with($f, 'copa') || in_array($f, ['mata_mata', 'mata-mata', 'grupos'], true));
+    }
+
+    /**
+     * Fragmento SQL equivalente a Pontos::isFormatoCopa() para colunas de formato.
+     */
+    public static function sqlIsFormatoCopa(string $colExpr = 'c.formato'): string
+    {
+        return "(LOWER(COALESCE({$colExpr}, '')) LIKE 'copa%' OR LOWER(COALESCE({$colExpr}, '')) IN ('mata_mata', 'mata-mata', 'grupos'))";
+    }
 }

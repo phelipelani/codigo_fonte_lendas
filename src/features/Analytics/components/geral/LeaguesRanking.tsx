@@ -1,7 +1,7 @@
 import { memo, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Shield, Trophy, ChevronRight, X } from 'lucide-react';
-import { cn, formatDateYear } from '@/lib/utils';
+import { cn, formatDateYear, isFormatoCopa } from '@/lib/utils';
 
 interface Conquista {
   nome: string;
@@ -62,11 +62,11 @@ const PodiumCard = ({ team, pos, isMobile }: { team: CampeaoTime; pos: 1 | 2 | 3
       transition={{ delay: 0.1 * pos }}
       whileHover={{ y: -4 }}
       className={cn(
-        "relative flex flex-col items-center rounded-2xl border p-3.5 transition-all duration-300",
+        "relative flex flex-col items-center rounded-2xl border p-3.5 transition-all duration-300 min-w-0 w-full",
         theme.border,
         theme.bg,
         theme.glow,
-        isFirst && !isMobile ? "z-10 scale-105 shadow-[0_10px_40px_rgba(255,201,64,0.2)]" : "z-0",
+        isFirst && !isMobile ? "z-10 pb-5 pt-4 border-[#D4A72C]/70 shadow-[0_10px_40px_rgba(255,201,64,0.2)]" : "z-0",
         isMobile ? "w-full mb-3" : "flex-1"
       )}
       style={{ backgroundImage: theme.radial }}
@@ -110,9 +110,9 @@ const PodiumCard = ({ team, pos, isMobile }: { team: CampeaoTime; pos: 1 | 2 | 3
       </div>
 
       {/* Lista de Conquistas */}
-      <div className="flex flex-col gap-1.5 w-full mt-auto">
+      <div className="flex flex-col gap-1.5 w-full mt-auto min-w-0">
         {team.conquistas?.slice(0, 3).map((c, i) => (
-          <div key={i} className="flex items-center gap-1.5 bg-black/30 rounded-lg px-2 py-1 border border-white/5">
+          <div key={i} className="flex items-center gap-1.5 bg-black/30 rounded-lg px-2 py-1 border border-white/5 min-w-0">
             <Trophy size={13} className={cn("shrink-0", theme.trophyIcon)} />
             <span className="text-[10px] font-bold text-white truncate flex-1 leading-tight">
               {c.nome}
@@ -134,7 +134,7 @@ export const LeaguesRanking = memo(({ campeoes }: { campeoes: CampeaoTime[] }) =
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -142,10 +142,7 @@ export const LeaguesRanking = memo(({ campeoes }: { campeoes: CampeaoTime[] }) =
 
   // Filtra apenas ligas (pontos corridos)
   const ligasCampeoes = (campeoes || [])
-    .filter(c => {
-      const f = (c.formato || '').toLowerCase().replace('-', '_');
-      return f === 'pontos_corridos' || f === 'liga' || c.formato === null;
-    })
+    .filter(c => !isFormatoCopa(c.formato))
     .sort((a, b) => b.titulos - a.titulos);
 
   const displayData = ligasCampeoes.slice(0, 3);
@@ -195,7 +192,7 @@ export const LeaguesRanking = memo(({ campeoes }: { campeoes: CampeaoTime[] }) =
         ) : (
           <div className={cn(
             "w-full flex",
-            isMobile ? "flex-col gap-3" : "flex-row items-end justify-center gap-4 pt-6"
+            isMobile ? "flex-col gap-3" : "flex-row items-end justify-center gap-3 sm:gap-4 pt-6 px-1"
           )}>
             <AnimatePresence mode="popLayout">
               {isMobile ? (
@@ -206,9 +203,9 @@ export const LeaguesRanking = memo(({ campeoes }: { campeoes: CampeaoTime[] }) =
                 </>
               ) : (
                 <>
-                  {displayData[1] && <div className="flex-1 max-w-[240px]"><PodiumCard key={displayData[1].id} team={displayData[1]} pos={2} isMobile={isMobile} /></div>}
-                  {displayData[0] && <div className="flex-1 max-w-[270px]"><PodiumCard key={displayData[0].id} team={displayData[0]} pos={1} isMobile={isMobile} /></div>}
-                  {displayData[2] && <div className="flex-1 max-w-[240px]"><PodiumCard key={displayData[2].id} team={displayData[2]} pos={3} isMobile={isMobile} /></div>}
+                  {displayData[1] && <div className="flex-1 min-w-0 max-w-[240px]"><PodiumCard key={displayData[1].id} team={displayData[1]} pos={2} isMobile={isMobile} /></div>}
+                  {displayData[0] && <div className="flex-1 min-w-0 max-w-[260px]"><PodiumCard key={displayData[0].id} team={displayData[0]} pos={1} isMobile={isMobile} /></div>}
+                  {displayData[2] && <div className="flex-1 min-w-0 max-w-[240px]"><PodiumCard key={displayData[2].id} team={displayData[2]} pos={3} isMobile={isMobile} /></div>}
                 </>
               )}
             </AnimatePresence>

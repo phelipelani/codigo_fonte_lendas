@@ -120,7 +120,7 @@ class DashboardController
                 $campeonatoAtualData = [
                     'id'            => $campId,
                     'nome'          => $campAtivo['nome'],
-                    'formato'       => $campAtivo['formato'] === 'copa' ? 'Copa' : 'Pontos Corridos',
+                    'formato'       => Pontos::isFormatoCopa($campAtivo['formato'] ?? null) ? 'Copa' : 'Pontos Corridos',
                     'status'        => 'Em andamento',
                     'rodada_atual'  => $rodadaAtualNum,
                     'total_rodadas' => $totalRodadas,
@@ -421,19 +421,20 @@ class DashboardController
             }, $topScoreRaw);
 
             // 6. Ranking de Times - Campe�es (Hall dos Campe�es)
+            $sqlEhCopa = Pontos::sqlIsFormatoCopa('c.formato');
             $campeoesRaw = $this->db->fetchAll("
                 SELECT
                     t.id,
                     t.nome,
                     t.logo_url AS escudo_url,
-                    CASE WHEN c.formato = 'liga' THEN 'pontos_corridos' WHEN c.formato = 'copa' THEN 'mata_mata' ELSE c.formato END AS formato,
+                    CASE WHEN {$sqlEhCopa} THEN 'mata_mata' ELSE 'pontos_corridos' END AS formato_normalizado,
                     COUNT(c.id) AS titulos,
                     GROUP_CONCAT(c.nome SEPARATOR '||') AS nomes_campeonatos,
                     GROUP_CONCAT(c.data SEPARATOR '||') AS datas_campeonatos
                 FROM campeonatos c
                 JOIN times t ON t.id = c.time_campeao_id
                 WHERE c.status = 'finalizado' OR c.time_campeao_id IS NOT NULL
-                GROUP BY t.id, formato
+                GROUP BY t.id, formato_normalizado
             ");
 
             $campeoes = [];
@@ -456,7 +457,7 @@ class DashboardController
                     'id'         => (int)$row['id'],
                     'nome'       => $row['nome'],
                     'escudo_url' => $row['escudo_url'],
-                    'formato'    => $row['formato'],
+                    'formato'    => $row['formato_normalizado'],
                     'titulos'    => (int)$row['titulos'],
                     'conquistas' => $conquistas
                 ];

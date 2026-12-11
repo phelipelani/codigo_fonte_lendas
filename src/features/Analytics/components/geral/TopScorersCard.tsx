@@ -3,9 +3,10 @@
 import React, { memo } from 'react';
 import { Goal } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { compareArtilheiros } from '@/lib/rankingTiebreakers';
 
 export const TopScorersCard = memo(({ artilheiros }: { artilheiros: any[] }) => {
-  const top5 = artilheiros?.slice(0, 5) || [];
+  const top5 = [...(artilheiros || [])].sort(compareArtilheiros).slice(0, 5);
 
   return (
     <div className="h-full rounded-2xl border border-[#273244] bg-[#111722]/90 backdrop-blur-md p-4 sm:p-5 flex flex-col justify-between shadow-lg">

@@ -1,7 +1,7 @@
 import { memo, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy } from 'lucide-react';
-import { cn, formatDateYear } from '@/lib/utils';
+import { cn, formatDateYear, isFormatoCopa } from '@/lib/utils';
 
 interface Conquista {
   nome: string;
@@ -143,10 +143,8 @@ export const ChampionsRanking = memo(({ campeoes }: { campeoes: Campeao[] }) => 
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const formatoFilter = aba === 'corridos' ? 'pontos_corridos' : 'mata_mata';
-  
   const displayData = (campeoes || [])
-    .filter(c => (c.formato || '').toLowerCase().replace('-', '_') === formatoFilter || (c.formato === null && aba === 'corridos'))
+    .filter(c => (aba === 'copas' ? isFormatoCopa(c.formato) : !isFormatoCopa(c.formato)))
     .sort((a, b) => b.titulos - a.titulos)
     .slice(0, 3);
 

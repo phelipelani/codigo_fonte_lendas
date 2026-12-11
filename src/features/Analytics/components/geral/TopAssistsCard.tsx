@@ -3,9 +3,10 @@
 import React, { memo } from 'react';
 import { Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { compareGarcons } from '@/lib/rankingTiebreakers';
 
 export const TopAssistsCard = memo(({ garcons }: { garcons: any[] }) => {
-  const top5 = garcons?.slice(0, 5) || [];
+  const top5 = [...(garcons || [])].sort(compareGarcons).slice(0, 5);
 
   return (
     <div className="h-full rounded-2xl border border-[#273244] bg-[#111722]/90 backdrop-blur-md p-4 sm:p-5 flex flex-col justify-between shadow-lg">

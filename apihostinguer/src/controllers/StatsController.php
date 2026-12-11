@@ -53,14 +53,16 @@ class StatsController
 
         // -- 3. RANKINGS HISTORICOS --
         try {
+            $sqlEhCopa = Pontos::sqlIsFormatoCopa('c.formato');
             $maioresCampeoes = $this->db->fetchAll("
                 SELECT j.id, j.nome, j.foto_url,
                        COUNT(cv.campeonato_id) AS total,
-                       SUM(CASE WHEN c.formato = 'copa' THEN 1 ELSE 0 END) AS copas,
-                       SUM(CASE WHEN c.formato != 'copa' OR c.formato IS NULL THEN 1 ELSE 0 END) AS ligas
+                       SUM(CASE WHEN {$sqlEhCopa} THEN 1 ELSE 0 END) AS copas,
+                       SUM(CASE WHEN NOT {$sqlEhCopa} THEN 1 ELSE 0 END) AS ligas
                 FROM campeonato_vencedores cv
                 JOIN jogadores j ON j.id = cv.jogador_id
                 JOIN campeonatos c ON c.id = cv.campeonato_id
+                WHERE cv.posicao = 1 OR cv.posicao IS NULL
                 GROUP BY j.id, j.nome, j.foto_url
                 ORDER BY total DESC, copas DESC LIMIT 10
             ");

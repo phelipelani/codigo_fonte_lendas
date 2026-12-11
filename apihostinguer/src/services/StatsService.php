@@ -108,44 +108,52 @@ class StatsService
 
     /**
      * Ranking de artilheiros (por campeonato ou global).
+     * Critérios: gols -> % por partida -> pontos -> assistências.
      */
     public function getArtilheiros(?int $campeonatoId = null, int $limit = 20): array
     {
         $where  = $campeonatoId ? "AND cp.campeonato_id = ?" : "";
         $params = $campeonatoId ? [$campeonatoId] : [];
+        $sqlPts = $this->sqlPontuacao();
 
         return $this->db->fetchAll("
             SELECT j.id, j.nome, j.foto_url,
                    SUM(ep.gols) AS gols,
-                   COUNT(DISTINCT ep.partida_id) AS jogos
+                   COUNT(DISTINCT ep.partida_id) AS jogos,
+                   COALESCE(SUM(ep.assistencias), 0) AS assistencias,
+                   ROUND(SUM({$sqlPts}), 2) AS pontos
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada' {$where}
             JOIN jogadores j ON j.id = ep.jogador_id
-            GROUP BY j.id, j.nome, j.foto_url
+            GROUP BY j.id, j.nome, j.foto_url, j.joga_recuado
             HAVING gols > 0
-            ORDER BY gols DESC, jogos ASC
+            ORDER BY gols DESC, COALESCE(SUM(ep.gols) / NULLIF(COUNT(DISTINCT ep.partida_id), 0), 0) DESC, pontos DESC, assistencias DESC
             LIMIT {$limit}
         ", $params);
     }
 
     /**
      * Ranking de garçons/assistências (por campeonato ou global).
+     * Critérios: assistências -> % por partida -> pontos -> gols.
      */
     public function getGarcons(?int $campeonatoId = null, int $limit = 20): array
     {
         $where  = $campeonatoId ? "AND cp.campeonato_id = ?" : "";
         $params = $campeonatoId ? [$campeonatoId] : [];
+        $sqlPts = $this->sqlPontuacao();
 
         return $this->db->fetchAll("
             SELECT j.id, j.nome, j.foto_url,
                    SUM(ep.assistencias) AS assistencias,
-                   COUNT(DISTINCT ep.partida_id) AS jogos
+                   COUNT(DISTINCT ep.partida_id) AS jogos,
+                   COALESCE(SUM(ep.gols), 0) AS gols,
+                   ROUND(SUM({$sqlPts}), 2) AS pontos
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada' {$where}
             JOIN jogadores j ON j.id = ep.jogador_id
-            GROUP BY j.id, j.nome, j.foto_url
+            GROUP BY j.id, j.nome, j.foto_url, j.joga_recuado
             HAVING assistencias > 0
-            ORDER BY assistencias DESC, jogos ASC
+            ORDER BY assistencias DESC, COALESCE(SUM(ep.assistencias) / NULLIF(COUNT(DISTINCT ep.partida_id), 0), 0) DESC, pontos DESC, gols DESC
             LIMIT {$limit}
         ", $params);
     }
@@ -554,7 +562,8 @@ class StatsService
     }
 
     /**
-     * Ranking de zagueiros/jogadores recuados (por clean sheets e aproveitamento).
+     * Ranking de zagueiros/jogadores recuados.
+     * Critérios: clean_sheets -> % por partida -> pontos -> assistências -> gols.
      */
     public function getZagueiros(?int $campeonatoId = null, int $limit = 10): array
     {
@@ -563,18 +572,22 @@ class StatsService
 
         $sqlCS  = $this->sqlCleanSheet();
         $sqlVit = $this->sqlVitoria();
+        $sqlPts = $this->sqlPontuacao();
 
         return $this->db->fetchAll("
             SELECT j.id, j.nome, j.foto_url,
                    COUNT(DISTINCT ep.partida_id) AS jogos,
                    SUM({$sqlCS})  AS clean_sheets,
-                   SUM({$sqlVit}) AS vitorias
+                   SUM({$sqlVit}) AS vitorias,
+                   COALESCE(SUM(ep.assistencias), 0) AS assistencias,
+                   COALESCE(SUM(ep.gols), 0) AS gols,
+                   ROUND(SUM({$sqlPts}), 2) AS pontos
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada' {$where}
             JOIN jogadores j ON j.id = ep.jogador_id
             WHERE j.joga_recuado = 1
-            GROUP BY j.id, j.nome, j.foto_url
-            ORDER BY clean_sheets DESC, vitorias DESC
+            GROUP BY j.id, j.nome, j.foto_url, j.joga_recuado
+            ORDER BY clean_sheets DESC, COALESCE(SUM({$sqlCS}) / NULLIF(COUNT(DISTINCT ep.partida_id), 0), 0) DESC, pontos DESC, assistencias DESC, gols DESC
             LIMIT {$limit}
         ", $params);
     }
@@ -591,7 +604,8 @@ class StatsService
         $sqlVit = $this->sqlVitoria('ep', 'part');
         $sqlEmp = $this->sqlEmpate('part');
         $sqlDer = $this->sqlDerrota('ep', 'part');
-        $sqlCS  = $this->sqlCleanSheet('ep', 'part');
+        $sqlCS     = $this->sqlCleanSheet('ep', 'part');
+        $sqlEhCopa = Pontos::sqlIsFormatoCopa('c.formato');
 
         $rows = $this->db->fetchAll("
             SELECT
@@ -617,10 +631,10 @@ class StatsService
                 {$sqlBonusCamp} AS pts_premios_camp,
                 (SELECT COUNT(*) FROM campeonato_vencedores cv
                  JOIN campeonatos c ON c.id = cv.campeonato_id
-                 WHERE cv.jogador_id = ep.jogador_id AND (c.formato = 'liga' OR c.formato IS NULL OR c.formato = 'pontos_corridos')) AS qtd_titulos_liga,
+                 WHERE cv.jogador_id = ep.jogador_id AND (cv.posicao = 1 OR cv.posicao IS NULL) AND NOT {$sqlEhCopa}) AS qtd_titulos_liga,
                 (SELECT COUNT(*) FROM campeonato_vencedores cv
                  JOIN campeonatos c ON c.id = cv.campeonato_id
-                 WHERE cv.jogador_id = ep.jogador_id AND c.formato = 'copa') AS qtd_titulos_copa
+                 WHERE cv.jogador_id = ep.jogador_id AND (cv.posicao = 1 OR cv.posicao IS NULL) AND {$sqlEhCopa}) AS qtd_titulos_copa
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas part ON part.id = ep.partida_id AND part.status = 'finalizada'
             JOIN jogadores j ON j.id = ep.jogador_id
@@ -854,7 +868,7 @@ class StatsService
                 WHERE campeonato_id = ? AND goleiro_timeB_id IS NOT NULL
             )
             GROUP BY j.id, j.nome, j.foto_url, t.id, t.nome
-            ORDER BY clean_sheets DESC, pontos DESC
+            ORDER BY clean_sheets DESC, COALESCE(SUM(ep.clean_sheet) / NULLIF(COUNT(DISTINCT ep.partida_id), 0), 0) DESC, pontos DESC, assistencias DESC, gols DESC
         ", array_merge($params, [$campeonatoId, $campeonatoId]));
     }
 

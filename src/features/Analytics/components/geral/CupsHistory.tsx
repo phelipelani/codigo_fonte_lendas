@@ -51,13 +51,19 @@ const copaColors: Record<number, { trophy: string; glow: string; border: string 
     glow: 'shadow-[0_0_15px_rgba(244,114,182,0.15)]',
     border: 'border-[#F472B6]/20',
   },
+  3: {
+    trophy: 'text-[#34D399]',
+    glow: 'shadow-[0_0_15px_rgba(52,211,153,0.15)]',
+    border: 'border-[#34D399]/20',
+  },
 };
 
 export const CupsHistory = memo(({ copas }: { copas: CopaItem[] }) => {
   const [modalOpen, setModalOpen] = useState(false);
 
-  // Ordena por data (as 3 mais recentes ou em ordem cronológica)
+  // Ordena por data (ordem cronológica no modal; preview exibe as 4 mais recentes)
   const sortedCopas = [...(copas || [])].sort((a, b) => (a.data > b.data ? 1 : -1));
+  const previewCopas = sortedCopas.slice(-4);
   const hasData = sortedCopas.length > 0;
 
   return (
@@ -102,9 +108,16 @@ export const CupsHistory = memo(({ copas }: { copas: CopaItem[] }) => {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 w-full">
-            {sortedCopas.map((copa, idx) => {
-              const theme = copaColors[idx % 3] || copaColors[0];
+          <div
+            className={cn(
+              "grid gap-3.5 w-full",
+              previewCopas.length >= 4
+                ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+                : "grid-cols-1 md:grid-cols-3"
+            )}
+          >
+            {previewCopas.map((copa, idx) => {
+              const theme = copaColors[idx % 4] || copaColors[0];
               const teamColor = copa.time_campeao?.cor || '#38BDF8';
 
               return (
@@ -114,13 +127,13 @@ export const CupsHistory = memo(({ copas }: { copas: CopaItem[] }) => {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1 * idx }}
                   className={cn(
-                    "flex flex-col rounded-xl border bg-black/40 p-3 relative transition-all duration-300 hover:border-white/20",
+                    "flex flex-col rounded-xl border bg-black/40 p-3 relative transition-all duration-300 hover:border-white/20 min-w-0",
                     theme.border
                   )}
                 >
                   {/* Topo: Nome da Copa e Data */}
                   <div className="flex items-center gap-2 mb-3 pb-2 border-b border-white/5">
-                    <Trophy size={18} className={cn("shrink-0", theme.trophyIcon || theme.trophy)} />
+                    <Trophy size={18} className={cn("shrink-0", theme.trophy)} />
                     <div className="flex-1 min-w-0">
                       <h4 className="font-black text-white text-xs uppercase tracking-wide truncate">
                         {copa.nome}
@@ -133,7 +146,7 @@ export const CupsHistory = memo(({ copas }: { copas: CopaItem[] }) => {
 
                   {/* Badge do Time Campeão com Cor Real do Banco */}
                   <div
-                    className="flex items-center gap-2.5 p-2 rounded-lg mb-3 border transition-transform"
+                    className="flex items-center gap-2.5 p-2 rounded-lg mb-3 border transition-transform overflow-hidden"
                     style={{
                       backgroundColor: `${teamColor}15`,
                       borderColor: `${teamColor}40`,

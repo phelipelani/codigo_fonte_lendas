@@ -6,7 +6,7 @@ import { Trophy, ChevronRight, Award, Flame, Shield, ArrowRight } from 'lucide-r
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/api';
-import { cn, formatDateYear } from '@/lib/utils';
+import { cn, formatDateYear, isFormatoCopa } from '@/lib/utils';
 
 // Assets oficiais de times para fallback
 import logoAmarelo from '@/assets/times/Logo_FL-Amarelo.png';
@@ -137,10 +137,7 @@ export const RankingTimesCard: React.FC<RankingTimesCardProps> = ({ campeoes = [
   // 2. Dados para MODO COPAS
   const copasCampeoes = React.useMemo(() => {
     return campeoes
-      .filter((c) => {
-        const f = (c.formato || '').toLowerCase().replace('-', '_');
-        return f === 'mata_mata' || f === 'copa';
-      })
+      .filter((c) => isFormatoCopa(c.formato))
       .sort((a, b) => b.titulos - a.titulos);
   }, [campeoes]);
 

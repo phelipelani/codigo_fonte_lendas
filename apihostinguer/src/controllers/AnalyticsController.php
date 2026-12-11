@@ -89,12 +89,14 @@ class AnalyticsController
             $jogos = (int)($a['jogos'] ?? 1);
             $gols  = (int)($a['gols'] ?? 0);
             return [
-                'id'       => $a['id'],
-                'nome'     => $a['nome'],
-                'foto_url' => $a['foto_url'],
-                'gols'     => $gols,
-                'jogos'    => $jogos,
-                'media'    => $jogos > 0 ? round($gols / $jogos, 2) : 0,
+                'id'           => $a['id'],
+                'nome'         => $a['nome'],
+                'foto_url'     => $a['foto_url'],
+                'gols'         => $gols,
+                'jogos'        => $jogos,
+                'assistencias' => (int)($a['assistencias'] ?? 0),
+                'pontos'       => (float)($a['pontos'] ?? 0),
+                'media'        => $jogos > 0 ? round($gols / $jogos, 2) : 0,
             ];
         }, $artilheirosRaw);
 
@@ -109,6 +111,8 @@ class AnalyticsController
                 'foto_url'     => $g['foto_url'],
                 'assistencias' => $assists,
                 'jogos'        => $jogos,
+                'gols'         => (int)($g['gols'] ?? 0),
+                'pontos'       => (float)($g['pontos'] ?? 0),
                 'media'        => $jogos > 0 ? round($assists / $jogos, 2) : 0,
             ];
         }, $garconsRaw);
@@ -156,9 +160,10 @@ class AnalyticsController
                 'nome'                => $z['nome'],
                 'foto_url'            => $z['foto_url'],
                 'jogos'               => (int)($z['jogos'] ?? 0),
-                'gols'                => 0,
-                'assistencias'        => 0,
+                'gols'                => (int)($z['gols'] ?? 0),
+                'assistencias'        => (int)($z['assistencias'] ?? 0),
                 'clean_sheets'        => (int)($z['clean_sheets'] ?? 0),
+                'pontos'              => (float)($z['pontos'] ?? 0),
                 'media_gols_sofridos' => 0,
             ];
         }, $zagueirosRaw);
@@ -261,11 +266,12 @@ class AnalyticsController
         ];
 
         // historico de campeonatos e campeoes
+        $sqlEhCopa = Pontos::sqlIsFormatoCopa('c.formato');
         $historico = $this->db->fetchAll("
             SELECT
                 c.id,
                 c.nome,
-                CASE WHEN c.formato = 'liga' THEN 'pontos_corridos' WHEN c.formato = 'copa' THEN 'mata_mata' ELSE c.formato END AS formato,
+                CASE WHEN {$sqlEhCopa} THEN 'mata_mata' ELSE 'pontos_corridos' END AS formato,
                 c.data,
                 c.status,
                 t.nome AS campeao_nome
@@ -281,14 +287,14 @@ class AnalyticsController
                 t.nome,
                 t.logo_url AS escudo_url,
                 t.cor,
-                CASE WHEN c.formato = 'liga' THEN 'pontos_corridos' WHEN c.formato = 'copa' THEN 'mata_mata' ELSE c.formato END AS formato,
+                CASE WHEN {$sqlEhCopa} THEN 'mata_mata' ELSE 'pontos_corridos' END AS formato_normalizado,
                 COUNT(c.id) AS titulos,
                 GROUP_CONCAT(c.nome SEPARATOR '||') AS nomes_campeonatos,
                 GROUP_CONCAT(c.data SEPARATOR '||') AS datas_campeonatos
             FROM campeonatos c
             JOIN times t ON t.id = c.time_campeao_id
             WHERE c.status = 'finalizado' OR c.time_campeao_id IS NOT NULL
-            GROUP BY t.id, t.nome, t.logo_url, t.cor, formato
+            GROUP BY t.id, t.nome, t.logo_url, t.cor, formato_normalizado
         ");
         $campeoes = [];
         foreach ($campeoesRaw as $row) {
@@ -312,7 +318,7 @@ class AnalyticsController
                 'nome' => $row['nome'],
                 'escudo_url' => $row['escudo_url'],
                 'cor' => $row['cor'] ?? null,
-                'formato' => $row['formato'],
+                'formato' => $row['formato_normalizado'],
                 'titulos' => (int)$row['titulos'],
                 'conquistas' => $conquistas
             ];
@@ -331,7 +337,7 @@ class AnalyticsController
                 t.logo_url AS time_logo
             FROM campeonatos c
             LEFT JOIN times t ON t.id = c.time_campeao_id
-            WHERE c.formato = 'copa'
+            WHERE {$sqlEhCopa}
               AND (c.status = 'finalizado' OR c.time_campeao_id IS NOT NULL)
             ORDER BY c.data ASC, c.id ASC
         ");
@@ -345,7 +351,7 @@ class AnalyticsController
             FROM campeonato_vencedores cv
             JOIN campeonatos c ON c.id = cv.campeonato_id
             JOIN jogadores j ON j.id = cv.jogador_id
-            WHERE c.formato = 'copa' AND cv.posicao = 1
+            WHERE {$sqlEhCopa} AND (cv.posicao = 1 OR cv.posicao IS NULL)
             ORDER BY cv.campeonato_id ASC, j.nome ASC
         ");
 
@@ -386,8 +392,8 @@ class AnalyticsController
                 a.jogador_id AS j1_id, j1.nome AS j1_nome, j1.foto_url AS j1_foto,
                 b.jogador_id AS j2_id, j2.nome AS j2_nome, j2.foto_url AS j2_foto,
                 COUNT(DISTINCT a.campeonato_id) AS total_titulos,
-                COUNT(DISTINCT CASE WHEN c.formato = 'copa' THEN a.campeonato_id END) AS copas,
-                COUNT(DISTINCT CASE WHEN c.formato != 'copa' OR c.formato IS NULL THEN a.campeonato_id END) AS ligas,
+                COUNT(DISTINCT CASE WHEN {$sqlEhCopa} THEN a.campeonato_id END) AS copas,
+                COUNT(DISTINCT CASE WHEN NOT {$sqlEhCopa} THEN a.campeonato_id END) AS ligas,
                 GROUP_CONCAT(DISTINCT CONCAT(c.id, ':', COALESCE(c.formato, 'liga'), ':', c.nome) ORDER BY c.data ASC SEPARATOR '||') AS competicoes_raw
             FROM campeonato_vencedores a
             JOIN campeonato_vencedores b
@@ -413,13 +419,15 @@ class AnalyticsController
         $copaIndex = 0;
         $ligaIndex = 0;
         foreach ($allCampeonatosSeq as $cSeq) {
-            $f = strtolower($cSeq['formato'] ?? 'liga');
-            if ($f === 'copa') {
+            $ehCopaSeq = Pontos::isFormatoCopa($cSeq['formato'] ?? null);
+            if ($ehCopaSeq) {
                 $copaIndex++;
                 $tag = $copaIndex . 'C';
+                $f = 'copa';
             } else {
                 $ligaIndex++;
                 $tag = $ligaIndex . 'L';
+                $f = 'liga';
             }
             $campEditionMap[(int)$cSeq['id']] = [
                 'tag'     => $tag,
@@ -437,7 +445,7 @@ class AnalyticsController
                     $parts = explode(':', $item, 3);
                     if (count($parts) >= 3) {
                         $cid = (int)$parts[0];
-                        $compFormato = strtolower($parts[1]);
+                        $compFormato = Pontos::isFormatoCopa($parts[1]) ? 'copa' : 'liga';
                         $compNome = $parts[2];
                         $tag = $campEditionMap[$cid]['tag'] ?? ($compFormato === 'copa' ? 'C' : 'L');
 
@@ -835,24 +843,36 @@ class AnalyticsController
         ", [$id, $id, $id, $id, $id, $id, $id, $id]);
 
         // Rankings internos do time
+        $sqlPts = Pontos::sqlPontosPartida('ep', 'cp', 'j');
+
         $artilheiros = $this->db->fetchAll("
             SELECT j.id, j.nome, j.foto_url,
-                   SUM(ep.gols) AS total
+                   SUM(ep.gols) AS total,
+                   COUNT(DISTINCT ep.partida_id) AS jogos,
+                   COALESCE(SUM(ep.assistencias), 0) AS assistencias,
+                   ROUND(SUM({$sqlPts}), 2) AS pontos
             FROM campeonato_estatisticas_partida ep
             JOIN jogadores j ON j.id = ep.jogador_id
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada'
             WHERE ep.time_id = ?
-            GROUP BY j.id ORDER BY total DESC LIMIT 5
+            GROUP BY j.id, j.nome, j.foto_url, j.joga_recuado
+            ORDER BY total DESC, COALESCE(SUM(ep.gols) / NULLIF(COUNT(DISTINCT ep.partida_id), 0), 0) DESC, pontos DESC, assistencias DESC
+            LIMIT 5
         ", [$id]);
 
         $garcons = $this->db->fetchAll("
             SELECT j.id, j.nome, j.foto_url,
-                   SUM(ep.assistencias) AS total
+                   SUM(ep.assistencias) AS total,
+                   COUNT(DISTINCT ep.partida_id) AS jogos,
+                   COALESCE(SUM(ep.gols), 0) AS gols,
+                   ROUND(SUM({$sqlPts}), 2) AS pontos
             FROM campeonato_estatisticas_partida ep
             JOIN jogadores j ON j.id = ep.jogador_id
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada'
             WHERE ep.time_id = ?
-            GROUP BY j.id ORDER BY total DESC LIMIT 5
+            GROUP BY j.id, j.nome, j.foto_url, j.joga_recuado
+            ORDER BY total DESC, COALESCE(SUM(ep.assistencias) / NULLIF(COUNT(DISTINCT ep.partida_id), 0), 0) DESC, pontos DESC, gols DESC
+            LIMIT 5
         ", [$id]);
 
         $maisJogaram = $this->db->fetchAll("

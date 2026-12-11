@@ -212,22 +212,18 @@ export function AnalyticsGeralPage() {
       </section>
 
       {/* ── SEÇÃO 09 — DINASTIAS E HISTÓRICO DE COMPETIÇÕES ────────────────── */}
-      <section>
+      <section className="space-y-4 sm:space-y-6">
         <DesempenhoSectionHeader
           numero="09"
           titulo="Dinastias e Histórico de Competições"
           subtitulo="Quadro de honra de equipes, copas e ligas realizadas"
           icone={<Trophy size={16} />}
         />
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-4 sm:gap-6 items-start">
-          <div className="flex flex-col gap-4 sm:gap-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-stretch">
-              <LeaguesRanking campeoes={data.campeoes || []} />
-              <CupsHistory copas={data.copas || []} />
-            </div>
-          </div>
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4 sm:gap-6 items-stretch">
+          <LeaguesRanking campeoes={data.campeoes || []} />
           <CompetitionHistory historico={data.historico || []} />
         </div>
+        <CupsHistory copas={data.copas || []} />
       </section>
     </div>
   );

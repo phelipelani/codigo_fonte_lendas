@@ -3,6 +3,7 @@
 import React, { useState, useMemo, memo } from 'react';
 import { ChevronDown, ChevronUp, Crown, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { compareArtilheiros, compareGarcons, compareZagueiros } from '@/lib/rankingTiebreakers';
 import { motion } from 'framer-motion';
 
 type SortKey =
@@ -64,6 +65,26 @@ export const GeneralLeaderboard = memo(
 
     const sorted = useMemo(() => {
       return [...mappedData].sort((a, b) => {
+        if (sortDir === 'desc') {
+          if (sortKey === 'gols') {
+            return compareArtilheiros(
+              { ...a, pontos: a.pontosCalculados },
+              { ...b, pontos: b.pontosCalculados },
+            );
+          }
+          if (sortKey === 'assistencias') {
+            return compareGarcons(
+              { ...a, pontos: a.pontosCalculados },
+              { ...b, pontos: b.pontosCalculados },
+            );
+          }
+          if (sortKey === 'clean_sheets') {
+            return compareZagueiros(
+              { ...a, pontos: a.pontosCalculados },
+              { ...b, pontos: b.pontosCalculados },
+            );
+          }
+        }
         const va =
           sortKey === 'pontos'
             ? Number(a.pontosCalculados)
