@@ -708,10 +708,14 @@ try {
         jsonResponse(['success' => true, 'message' => 'Cartões recalculados com sucesso.']);
     }
 
-    // GET /analytics/geral
+    // GET /analytics/geral (suporta filtro opcional ?ano=YYYY)
     if ($path === '/analytics/geral' && $method === 'GET') {
         AuthMiddleware::handle();
-        cachedJsonRoute('analytics_geral', fn() => (new AnalyticsController())->geral());
+        $rawAnoCache = isset($_GET['ano']) ? trim((string)$_GET['ano']) : '';
+        $anoCacheKey = ($rawAnoCache !== '' && preg_match('/^\d{4}$/', $rawAnoCache))
+            ? $rawAnoCache
+            : (($rawAnoCache === '' || strtolower($rawAnoCache) === 'todos') ? 'todos' : 'invalid_' . md5($rawAnoCache));
+        cachedJsonRoute("analytics_geral_{$anoCacheKey}", fn() => (new AnalyticsController())->geral());
     }
 
     // GET /analytics/jogador/:id

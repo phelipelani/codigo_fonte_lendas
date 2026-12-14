@@ -32,6 +32,8 @@ vi.mock('recharts', async () => {
 });
 
 const mockGeralData = {
+  ano_selecionado: null,
+  anos_disponiveis: [2026, 2025],
   totais: {
     total_jogos: 277,
     total_gols: 611,
@@ -274,5 +276,50 @@ describe('Módulo DESEMPENHO (Antigo Analytics)', () => {
 
     // O status do cabeçalho da tabela deve refletir a ordenação
     expect(screen.getByText(/somente performance em campo/i)).toBeInTheDocument();
+  });
+
+  it('6. Deve permitir filtrar o desempenho por Temporada / Ano e limpar de volta para Todos os Anos', async () => {
+    (api.get as any).mockImplementation((url: string) => {
+      if (url === '/analytics/geral?ano=2025') {
+        return Promise.resolve({
+          data: {
+            ...mockGeralData,
+            ano_selecionado: 2025,
+            totais: {
+              total_jogos: 84,
+              total_gols: 170,
+              total_assistencias: 95,
+              media_gols: 2.02,
+              total_jogadores: 34,
+            },
+          },
+        });
+      }
+      if (url.includes('/analytics/geral')) {
+        return Promise.resolve({ data: mockGeralData });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    renderComponent();
+
+    const selectAno = await screen.findByLabelText(/Filtrar desempenho por ano/i);
+    expect(selectAno).toHaveValue('todos');
+
+    // Filtra para 2025 pelo seletor da Tabela de Atletas
+    fireEvent.change(selectAno, { target: { value: '2025' } });
+
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith('/analytics/geral?ano=2025');
+    });
+
+    expect(await screen.findByText('84')).toBeInTheDocument();
+    expect(screen.getAllByText(/Temporada 2025/i).length).toBeGreaterThanOrEqual(1);
+
+    // Botão Limpar restaura para Todos os Anos
+    fireEvent.click(screen.getByRole('button', { name: /Limpar/i }));
+    await waitFor(() => {
+      expect(selectAno).toHaveValue('todos');
+    });
   });
 });

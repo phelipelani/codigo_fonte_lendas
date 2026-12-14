@@ -60,18 +60,20 @@ const KPICard = memo(({
   </motion.div>
 ));
 
-export function OverviewCards({ totais }: { totais: any }) {
+export function OverviewCards({ totais, ano }: { totais: any; ano?: number | null }) {
   const mediaGols =
     totais?.total_jogos > 0
       ? (totais.total_gols / totais.total_jogos).toFixed(2)
       : '0.00';
+
+  const sufixoAno = ano ? ` em ${ano}` : '';
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <KPICard
         title="Total de Jogos"
         value={totais?.total_jogos || 0}
-        subtitle="Partidas oficiais apuradas"
+        subtitle={`Partidas oficiais apuradas${sufixoAno}`}
         icon={Calendar}
         iconBg="bg-cyan-500/10 border-cyan-500/20"
         iconColor="text-[#38BDF8]"
@@ -80,7 +82,7 @@ export function OverviewCards({ totais }: { totais: any }) {
       <KPICard
         title="Gols Marcados"
         value={totais?.total_gols || 0}
-        subtitle={`Média de ${mediaGols} por partida`}
+        subtitle={`Média de ${mediaGols} por partida${sufixoAno}`}
         icon={Goal}
         iconBg="bg-emerald-500/10 border-emerald-500/20"
         iconColor="text-[#A3FF12]"
@@ -89,7 +91,7 @@ export function OverviewCards({ totais }: { totais: any }) {
       <KPICard
         title="Média de Gols"
         value={mediaGols}
-        subtitle={`${totais?.total_gols || 0} gols no total`}
+        subtitle={`${totais?.total_gols || 0} gols no total${sufixoAno}`}
         icon={Activity}
         iconBg="bg-pink-500/10 border-pink-500/20"
         iconColor="text-[#FF087F]"
@@ -97,8 +99,8 @@ export function OverviewCards({ totais }: { totais: any }) {
       />
       <KPICard
         title="Atletas Ativos"
-        value={totais?.total_jogadores || '-'}
-        subtitle="Jogadores participantes"
+        value={totais?.total_jogadores ?? '-'}
+        subtitle={`Jogadores participantes${sufixoAno}`}
         icon={Users}
         iconBg="bg-amber-500/10 border-amber-500/20"
         iconColor="text-[#F59E0B]"

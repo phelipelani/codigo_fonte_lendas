@@ -1,7 +1,7 @@
 // Arquivo: src/features/Analytics/components/geral/AnalyticsGeralPage.tsx
 // Aba Geral do Módulo DESEMPENHO — 9 Seções Oficiais Padronizadas
-import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useEffect, useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
   Loader2,
@@ -14,8 +14,10 @@ import {
   Zap,
   Users,
   Swords,
+  Calendar,
 } from 'lucide-react';
 import api from '@/api';
+import { cn } from '@/lib/utils';
 
 // Componentes compartilhados
 import { DesempenhoSectionHeader } from '../shared/DesempenhoSectionHeader';
@@ -42,15 +44,39 @@ import { CompetitionHistory } from './CompetitionHistory';
 export function AnalyticsGeralPage() {
   const [filterTitulos, setFilterTitulos] = useState<boolean>(true); // true = Com títulos
   const [filterPosicao, setFilterPosicao] = useState<'todos' | 'linha' | 'goleiro'>('linha'); // Padrão: linha
+  const [filterAno, setFilterAno] = useState<string>('todos'); // 'todos' | '2026' | '2025'...
+  const [cachedAnos, setCachedAnos] = useState<number[]>([]);
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['analytics', 'geral'],
+  const { data, isLoading, isFetching, isError } = useQuery({
+    queryKey: ['analytics', 'geral', filterAno],
     queryFn: async () => {
-      const response = await api.get('/analytics/geral');
+      const endpoint =
+        filterAno === 'todos'
+          ? '/analytics/geral'
+          : `/analytics/geral?ano=${encodeURIComponent(filterAno)}`;
+      const response = await api.get(endpoint);
       return response.data;
     },
+    placeholderData: keepPreviousData,
     retry: 1,
   });
+
+  useEffect(() => {
+    if (Array.isArray(data?.anos_disponiveis) && data.anos_disponiveis.length > 0) {
+      setCachedAnos(data.anos_disponiveis.map(Number));
+    }
+  }, [data?.anos_disponiveis]);
+
+  const anosDisponiveis = useMemo(() => {
+    if (cachedAnos.length > 0) return cachedAnos;
+    if (Array.isArray(data?.anos_disponiveis) && data.anos_disponiveis.length > 0) {
+      return data.anos_disponiveis.map(Number);
+    }
+    const anoAtual = new Date().getFullYear();
+    return [anoAtual, anoAtual - 1];
+  }, [cachedAnos, data?.anos_disponiveis]);
+
+  const anoNumeroAtivo = filterAno === 'todos' ? null : Number(filterAno);
 
   if (isLoading) {
     return (
@@ -88,11 +114,54 @@ export function AnalyticsGeralPage() {
         <DesempenhoSectionHeader
           numero="01"
           titulo="Visão Panorâmica"
-          subtitulo="Estatísticas consolidadas de todas as competições e partidas"
+          subtitulo={
+            anoNumeroAtivo
+              ? `Estatísticas consolidadas da Temporada ${anoNumeroAtivo}`
+              : 'Estatísticas consolidadas de todas as competições e partidas'
+          }
           icone={<Activity size={16} />}
-          acoes={<ScoringLegendModal />}
+          acoes={
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Seletor rápido de Temporada / Ano no topo da página */}
+              <div
+                className="inline-flex items-center gap-1 rounded-xl border border-[#273244] bg-[#111722] p-1"
+                role="group"
+                aria-label="Filtro rápido de ano"
+              >
+                <Calendar size={13} className="ml-1.5 text-[#FF087F] shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => setFilterAno('todos')}
+                  className={cn(
+                    'px-2.5 py-1 rounded-lg text-[11px] font-sport font-bold uppercase tracking-wider transition-all cursor-pointer',
+                    filterAno === 'todos'
+                      ? 'bg-[#FF087F] text-white shadow'
+                      : 'text-[#9AA7B8] hover:text-white'
+                  )}
+                >
+                  Geral
+                </button>
+                {anosDisponiveis.map((yr) => (
+                  <button
+                    key={yr}
+                    type="button"
+                    onClick={() => setFilterAno(String(yr))}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-[11px] font-sport font-bold uppercase tracking-wider transition-all cursor-pointer',
+                      filterAno === String(yr)
+                        ? 'bg-[#A3FF12] text-[#080B12] font-black shadow'
+                        : 'text-[#9AA7B8] hover:text-white'
+                    )}
+                  >
+                    {yr}
+                  </button>
+                ))}
+              </div>
+              <ScoringLegendModal />
+            </div>
+          }
         />
-        <OverviewCards totais={data.totais} />
+        <OverviewCards totais={data.totais} ano={anoNumeroAtivo} />
       </section>
 
       {/* ── SEÇÃO 02 — CLASSIFICAÇÃO GERAL ─────────────────────────────────── */}
@@ -100,16 +169,24 @@ export function AnalyticsGeralPage() {
         <DesempenhoSectionHeader
           numero="02"
           titulo="Classificação Geral"
-          subtitulo="Tabela oficial de pontuação e ranking de atletas da temporada e histórico"
+          subtitulo={
+            anoNumeroAtivo
+              ? `Ranking oficial de atletas e pontuação da Temporada ${anoNumeroAtivo}`
+              : 'Tabela oficial de pontuação e ranking de atletas da temporada e histórico'
+          }
           icone={<Crown size={16} />}
         />
 
-        {/* Filtros Padronizados */}
+        {/* Filtros Padronizados (Temporada/Ano + Modalidade + Posição) */}
         <AnalyticsFilters
           comTitulos={filterTitulos}
           onChangeComTitulos={setFilterTitulos}
           posicao={filterPosicao}
           onChangePosicao={setFilterPosicao}
+          ano={filterAno}
+          anosDisponiveis={anosDisponiveis}
+          onChangeAno={setFilterAno}
+          isLoadingAno={isFetching}
         />
 
         {/* Tabela de Classificação */}
@@ -117,6 +194,7 @@ export function AnalyticsGeralPage() {
           data={data.rankingPontuacao || []}
           comTitulos={filterTitulos}
           posicao={filterPosicao}
+          ano={anoNumeroAtivo}
         />
       </section>
 

@@ -37,10 +37,12 @@ export const GeneralLeaderboard = memo(
     data,
     comTitulos,
     posicao,
+    ano,
   }: {
     data: any[];
     comTitulos: boolean;
     posicao: 'todos' | 'linha' | 'goleiro';
+    ano?: number | null;
   }) => {
     const [sortKey, setSortKey] = useState<SortKey>('pontos');
     const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -133,6 +135,10 @@ export const GeneralLeaderboard = memo(
                   : posicao === 'goleiro'
                   ? 'Goleiros'
                   : 'Todos'}
+                {' • '}
+                <span className={ano ? 'text-[#A3FF12] font-bold' : 'text-[#9AA7B8]'}>
+                  {ano ? `Temporada ${ano}` : 'Todos os Anos'}
+                </span>
               </p>
             </div>
           </div>

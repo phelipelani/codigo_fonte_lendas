@@ -476,23 +476,40 @@ class Pontos
     }
 
     /**
-     * Gera subquery completa para somar bônus de premios_rodada de um jogador.
-     * Uso: Pontos::sqlSubqueryBonusRodada('ep.jogador_id')
-     * Retorna: COALESCE((SELECT SUM(CASE ...) FROM premios_rodada pr WHERE pr.jogador_id = X), 0)
+     * Expressão SQL da data efetiva de uma partida finalizada, cobrindo tanto partidas
+     * de rodada quanto mata-matas de Copa sem `fim_em` ou sem `rodada_id`.
      */
-    public static function sqlSubqueryBonusRodada(string $jogadorIdExpr = 'ep.jogador_id'): string
+    public static function sqlDataEfetivaPartida(
+        string $cpAlias = 'cp',
+        string $rAlias = 'r_dt',
+        string $cAlias = 'c_dt'
+    ): string {
+        return "COALESCE({$rAlias}.data, DATE({$cpAlias}.fim_em), {$cAlias}.data)";
+    }
+
+    /**
+     * Gera subquery completa para somar bônus de premios_rodada de um jogador (global ou filtrada por ano).
+     * Uso: Pontos::sqlSubqueryBonusRodada('ep.jogador_id', $ano)
+     */
+    public static function sqlSubqueryBonusRodada(string $jogadorIdExpr = 'ep.jogador_id', ?int $ano = null): string
     {
         $caseWhen = self::sqlCaseBonusRodada('pr.tipo_premio');
+        if ($ano !== null && $ano >= 2000 && $ano <= 2100) {
+            return "COALESCE((SELECT SUM({$caseWhen}) FROM premios_rodada pr JOIN rodadas r_pr ON r_pr.id = pr.rodada_id WHERE pr.jogador_id = {$jogadorIdExpr} AND YEAR(r_pr.data) = {$ano}), 0)";
+        }
         return "COALESCE((SELECT SUM({$caseWhen}) FROM premios_rodada pr WHERE pr.jogador_id = {$jogadorIdExpr}), 0)";
     }
 
     /**
-     * Gera subquery completa para somar bônus de campeonato_premios de um jogador.
-     * Uso: Pontos::sqlSubqueryBonusCampeonato('ep.jogador_id')
+     * Gera subquery completa para somar bônus de campeonato_premios de um jogador (global ou filtrada por ano).
+     * Uso: Pontos::sqlSubqueryBonusCampeonato('ep.jogador_id', $ano)
      */
-    public static function sqlSubqueryBonusCampeonato(string $jogadorIdExpr = 'ep.jogador_id'): string
+    public static function sqlSubqueryBonusCampeonato(string $jogadorIdExpr = 'ep.jogador_id', ?int $ano = null): string
     {
         $caseWhen = self::sqlCaseBonusCampeonato('cpr2.tipo_premio');
+        if ($ano !== null && $ano >= 2000 && $ano <= 2100) {
+            return "COALESCE((SELECT SUM({$caseWhen}) FROM campeonato_premios cpr2 JOIN campeonatos c_pr ON c_pr.id = cpr2.campeonato_id WHERE cpr2.jogador_id = {$jogadorIdExpr} AND YEAR(c_pr.data) = {$ano}), 0)";
+        }
         return "COALESCE((SELECT SUM({$caseWhen}) FROM campeonato_premios cpr2 WHERE cpr2.jogador_id = {$jogadorIdExpr}), 0)";
     }
 

@@ -60,6 +60,25 @@ class StatsService
         return Pontos::sqlPontosPartida($ep, $cp, $j);
     }
 
+    /**
+     * Monta JOINs e cláusula WHERE segura para filtrar partidas finalizadas por ano civil.
+     * Quando $ano === null, retorna strings vazias sem custo adicional de JOIN.
+     */
+    private function filtroAnoPartida(string $cpAlias, ?int $ano, string $suffix = 'dt'): array
+    {
+        if ($ano === null) {
+            return ['joins' => '', 'where' => '', 'params' => []];
+        }
+        $rAlias = "r_{$suffix}";
+        $cAlias = "c_{$suffix}";
+        $dataExpr = Pontos::sqlDataEfetivaPartida($cpAlias, $rAlias, $cAlias);
+        return [
+            'joins'  => "LEFT JOIN rodadas {$rAlias} ON {$rAlias}.id = {$cpAlias}.rodada_id LEFT JOIN campeonatos {$cAlias} ON {$cAlias}.id = {$cpAlias}.campeonato_id",
+            'where'  => "AND YEAR({$dataExpr}) = ?",
+            'params' => [$ano],
+        ];
+    }
+
     // =========================================================
     // MÉTODOS PÚBLICOS
     // =========================================================
@@ -107,13 +126,15 @@ class StatsService
     }
 
     /**
-     * Ranking de artilheiros (por campeonato ou global).
+     * Ranking de artilheiros (por campeonato, ano ou global).
      * Critérios: gols -> % por partida -> pontos -> assistências.
      */
-    public function getArtilheiros(?int $campeonatoId = null, int $limit = 20): array
+    public function getArtilheiros(?int $campeonatoId = null, int $limit = 20, ?int $ano = null): array
     {
         $where  = $campeonatoId ? "AND cp.campeonato_id = ?" : "";
         $params = $campeonatoId ? [$campeonatoId] : [];
+        $fAno   = $this->filtroAnoPartida('cp', $ano);
+        $params = array_merge($params, $fAno['params']);
         $sqlPts = $this->sqlPontuacao();
 
         return $this->db->fetchAll("
@@ -124,7 +145,9 @@ class StatsService
                    ROUND(SUM({$sqlPts}), 2) AS pontos
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada' {$where}
+            {$fAno['joins']}
             JOIN jogadores j ON j.id = ep.jogador_id
+            WHERE 1=1 {$fAno['where']}
             GROUP BY j.id, j.nome, j.foto_url, j.joga_recuado
             HAVING gols > 0
             ORDER BY gols DESC, COALESCE(SUM(ep.gols) / NULLIF(COUNT(DISTINCT ep.partida_id), 0), 0) DESC, pontos DESC, assistencias DESC
@@ -133,13 +156,15 @@ class StatsService
     }
 
     /**
-     * Ranking de garçons/assistências (por campeonato ou global).
+     * Ranking de garçons/assistências (por campeonato, ano ou global).
      * Critérios: assistências -> % por partida -> pontos -> gols.
      */
-    public function getGarcons(?int $campeonatoId = null, int $limit = 20): array
+    public function getGarcons(?int $campeonatoId = null, int $limit = 20, ?int $ano = null): array
     {
         $where  = $campeonatoId ? "AND cp.campeonato_id = ?" : "";
         $params = $campeonatoId ? [$campeonatoId] : [];
+        $fAno   = $this->filtroAnoPartida('cp', $ano);
+        $params = array_merge($params, $fAno['params']);
         $sqlPts = $this->sqlPontuacao();
 
         return $this->db->fetchAll("
@@ -150,7 +175,9 @@ class StatsService
                    ROUND(SUM({$sqlPts}), 2) AS pontos
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada' {$where}
+            {$fAno['joins']}
             JOIN jogadores j ON j.id = ep.jogador_id
+            WHERE 1=1 {$fAno['where']}
             GROUP BY j.id, j.nome, j.foto_url, j.joga_recuado
             HAVING assistencias > 0
             ORDER BY assistencias DESC, COALESCE(SUM(ep.assistencias) / NULLIF(COUNT(DISTINCT ep.partida_id), 0), 0) DESC, pontos DESC, gols DESC
@@ -195,10 +222,12 @@ class StatsService
     /**
      * Ranking geral de goleiros (por clean sheets).
      */
-    public function getGoleiroRanking(?int $campeonatoId = null, int $limit = 10): array
+    public function getGoleiroRanking(?int $campeonatoId = null, int $limit = 10, ?int $ano = null): array
     {
         $where  = $campeonatoId ? "AND cp.campeonato_id = ?" : "";
         $params = $campeonatoId ? [$campeonatoId] : [];
+        $fAno   = $this->filtroAnoPartida('cp', $ano);
+        $params = array_merge($params, $fAno['params']);
 
         return $this->db->fetchAll("
             SELECT j.id, j.nome, j.foto_url,
@@ -213,9 +242,10 @@ class StatsService
                        / NULLIF(COUNT(DISTINCT cp.id), 0), 2
                    ) AS media_gols_sofridos
             FROM campeonato_partidas cp
+            {$fAno['joins']}
             JOIN jogadores j ON j.id IN (cp.goleiro_timeA_id, cp.goleiro_timeB_id)
             WHERE cp.status = 'finalizada' AND j.id IS NOT NULL
-              {$where}
+              {$where} {$fAno['where']}
             GROUP BY j.id, j.nome, j.foto_url
             ORDER BY clean_sheets DESC, media_gols_sofridos ASC
             LIMIT {$limit}
@@ -246,39 +276,58 @@ class StatsService
     }
 
     /**
-     * Totais globais: partidas, gols, jogadores, campeonatos, times, média de gols.
+     * Totais globais (ou filtrados por ano): partidas, gols, jogadores, campeonatos, times, média de gols.
      */
-    public function getTotaisGlobais(): array
+    public function getTotaisGlobais(?int $ano = null): array
     {
+        $fAno = $this->filtroAnoPartida('cp', $ano);
+
         $totalPartidas = (int)($this->db->fetchOne(
-            "SELECT COUNT(*) AS n FROM campeonato_partidas WHERE status = 'finalizada'"
+            "SELECT COUNT(*) AS n
+             FROM campeonato_partidas cp
+             {$fAno['joins']}
+             WHERE cp.status = 'finalizada' {$fAno['where']}",
+            $fAno['params']
         )['n'] ?? 0);
 
         $totalGols = (int)($this->db->fetchOne(
-            "SELECT COALESCE(SUM(gols),0) AS n
+            "SELECT COALESCE(SUM(ep.gols), 0) AS n
              FROM campeonato_estatisticas_partida ep
              JOIN campeonato_partidas cp ON cp.id = ep.partida_id
-             WHERE cp.status = 'finalizada'"
+             {$fAno['joins']}
+             WHERE cp.status = 'finalizada' {$fAno['where']}",
+            $fAno['params']
         )['n'] ?? 0);
 
-        $totalJogadores = (int)($this->db->fetchOne(
-            "SELECT COUNT(DISTINCT id) AS n FROM jogadores"
-        )['n'] ?? 0);
+        if ($ano !== null) {
+            $totalJogadores = (int)($this->db->fetchOne(
+                "SELECT COUNT(DISTINCT ep.jogador_id) AS n
+                 FROM campeonato_estatisticas_partida ep
+                 JOIN campeonato_partidas cp ON cp.id = ep.partida_id
+                 {$fAno['joins']}
+                 WHERE cp.status = 'finalizada' {$fAno['where']}",
+                $fAno['params']
+            )['n'] ?? 0);
 
-        $totalCampeonatos = (int)($this->db->fetchOne(
-            "SELECT COUNT(*) AS n FROM campeonatos"
-        )['n'] ?? 0);
+            $totalCampeonatos = (int)($this->db->fetchOne(
+                "SELECT COUNT(*) AS n FROM campeonatos WHERE status != 'cancelado' AND YEAR(data) = ?",
+                [$ano]
+            )['n'] ?? 0);
+        } else {
+            $totalJogadores = (int)($this->db->fetchOne(
+                "SELECT COUNT(DISTINCT id) AS n FROM jogadores"
+            )['n'] ?? 0);
+
+            $totalCampeonatos = (int)($this->db->fetchOne(
+                "SELECT COUNT(*) AS n FROM campeonatos"
+            )['n'] ?? 0);
+        }
 
         $totalTimes = (int)($this->db->fetchOne(
             "SELECT COUNT(*) AS n FROM times"
         )['n'] ?? 0);
 
-        $mgRow = $this->db->fetchOne(
-            "SELECT SUM(ep.gols) / NULLIF(COUNT(DISTINCT ep.partida_id), 0) AS mg
-             FROM campeonato_estatisticas_partida ep
-             JOIN campeonato_partidas cp ON cp.id = ep.partida_id
-             WHERE cp.status = 'finalizada'"
-        );
+        $mediaGols = $totalPartidas > 0 ? round($totalGols / $totalPartidas, 2) : 0.0;
 
         return [
             'total_partidas'    => $totalPartidas,
@@ -286,7 +335,7 @@ class StatsService
             'total_jogadores'   => $totalJogadores,
             'total_campeonatos' => $totalCampeonatos,
             'total_times'       => $totalTimes,
-            'media_gols'        => round((float)($mgRow['mg'] ?? 0), 2),
+            'media_gols'        => $mediaGols,
         ];
     }
 
@@ -340,15 +389,18 @@ class StatsService
      * Usa tipo_premio de produção: 'mvp_rodada', 'pe_de_rato_rodada',
      *   'artilheiro_rodada', 'garcom_rodada', 'melhor_goleiro_rodada', 'melhor_zagueiro_rodada'
      */
-    public function getDestaquesUltimaRodada(): array
+    public function getDestaquesUltimaRodada(?int $ano = null): array
     {
+        $whereAno = $ano !== null ? 'WHERE YEAR(r.data) = ?' : '';
+        $paramsAno = $ano !== null ? [$ano] : [];
         $ultimaRodada = $this->db->fetchOne("
             SELECT pr.rodada_id
             FROM premios_rodada pr
             JOIN rodadas r ON r.id = pr.rodada_id
+            {$whereAno}
             ORDER BY r.data DESC, r.id DESC
             LIMIT 1
-        ");
+        ", $paramsAno);
 
         $rodadaId = $ultimaRodada['rodada_id'] ?? null;
         if (!$rodadaId) {
@@ -416,8 +468,9 @@ class StatsService
     /**
      * Melhor dupla (mais gols juntos, mais jogos juntos, mais vitórias juntas).
      */
-    public function getMelhorDupla(string $tipo = 'conexao'): ?array
+    public function getMelhorDupla(string $tipo = 'conexao', ?int $ano = null): ?array
     {
+        $fAno = $this->filtroAnoPartida('cp', $ano);
         switch ($tipo) {
             case 'conexao':
                 // Dupla com mais gols + assistência entre si
@@ -428,12 +481,13 @@ class StatsService
                         COUNT(*) AS total
                     FROM campeonato_eventos_partida ev
                     JOIN campeonato_partidas cp ON cp.id = ev.partida_id AND cp.status = 'finalizada'
+                    {$fAno['joins']}
                     JOIN jogadores ja ON ja.id = ev.jogador_id
                     JOIN jogadores jb ON jb.id = ev.assist_por_jogador_id
-                    WHERE ev.tipo = 'gol' AND ev.assist_por_jogador_id IS NOT NULL
+                    WHERE ev.tipo = 'gol' AND ev.assist_por_jogador_id IS NOT NULL {$fAno['where']}
                     GROUP BY ev.jogador_id, ev.assist_por_jogador_id
                     ORDER BY total DESC LIMIT 1
-                ") ?: null;
+                ", $fAno['params']) ?: null;
 
             case 'inseparavel':
                 // Dupla com mais jogos juntos no mesmo time
@@ -448,11 +502,13 @@ class StatsService
                        AND ep2.time_id = ep1.time_id
                        AND ep2.jogador_id > ep1.jogador_id
                     JOIN campeonato_partidas cp ON cp.id = ep1.partida_id AND cp.status = 'finalizada'
+                    {$fAno['joins']}
                     JOIN jogadores j1 ON j1.id = ep1.jogador_id
                     JOIN jogadores j2 ON j2.id = ep2.jogador_id
+                    WHERE 1=1 {$fAno['where']}
                     GROUP BY ep1.jogador_id, ep2.jogador_id
                     ORDER BY total DESC LIMIT 1
-                ") ?: null;
+                ", $fAno['params']) ?: null;
 
             case 'vencedora':
                 // Dupla com mais vitórias juntos
@@ -468,11 +524,13 @@ class StatsService
                        AND ep2.time_id = ep1.time_id
                        AND ep2.jogador_id > ep1.jogador_id
                     JOIN campeonato_partidas cp ON cp.id = ep1.partida_id AND cp.status = 'finalizada'
+                    {$fAno['joins']}
                     JOIN jogadores j1 ON j1.id = ep1.jogador_id
                     JOIN jogadores j2 ON j2.id = ep2.jogador_id
+                    WHERE 1=1 {$fAno['where']}
                     GROUP BY ep1.jogador_id, ep2.jogador_id
                     ORDER BY total DESC LIMIT 1
-                ") ?: null;
+                ", $fAno['params']) ?: null;
 
             default:
                 return null;
@@ -482,35 +540,43 @@ class StatsService
     /**
      * Recordes de partida: mais gols em um jogo, mais assists, show completo.
      */
-    public function getRecordes(): array
+    public function getRecordes(?int $ano = null): array
     {
+        $fAno = $this->filtroAnoPartida('cp', $ano);
+
         $hatTrickKing = $this->db->fetchOne("
             SELECT j.id, j.nome, j.foto_url, ep.gols AS recorde, c.nome AS campeonato_nome
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada'
+            {$fAno['joins']}
             JOIN jogadores j ON j.id = ep.jogador_id
             LEFT JOIN campeonatos c ON c.id = cp.campeonato_id
+            WHERE 1=1 {$fAno['where']}
             ORDER BY ep.gols DESC LIMIT 1
-        ") ?: null;
+        ", $fAno['params']) ?: null;
 
         $assistenteReal = $this->db->fetchOne("
             SELECT j.id, j.nome, j.foto_url, ep.assistencias AS recorde, c.nome AS campeonato_nome
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada'
+            {$fAno['joins']}
             JOIN jogadores j ON j.id = ep.jogador_id
             LEFT JOIN campeonatos c ON c.id = cp.campeonato_id
+            WHERE 1=1 {$fAno['where']}
             ORDER BY ep.assistencias DESC LIMIT 1
-        ") ?: null;
+        ", $fAno['params']) ?: null;
 
         $showCompleto = $this->db->fetchOne("
             SELECT j.id, j.nome, j.foto_url, ep.gols, ep.assistencias,
                    (ep.gols + ep.assistencias) AS recorde, c.nome AS campeonato_nome
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada'
+            {$fAno['joins']}
             JOIN jogadores j ON j.id = ep.jogador_id
             LEFT JOIN campeonatos c ON c.id = cp.campeonato_id
+            WHERE 1=1 {$fAno['where']}
             ORDER BY recorde DESC LIMIT 1
-        ") ?: null;
+        ", $fAno['params']) ?: null;
 
         return [
             'hatTrickKing'   => $hatTrickKing,
@@ -540,10 +606,12 @@ class StatsService
     /**
      * Participações decisivas (gols + assistências) — ranking.
      */
-    public function getParticipacoes(?int $campeonatoId = null, int $limit = 20): array
+    public function getParticipacoes(?int $campeonatoId = null, int $limit = 20, ?int $ano = null): array
     {
         $where  = $campeonatoId ? "AND cp.campeonato_id = ?" : "";
         $params = $campeonatoId ? [$campeonatoId] : [];
+        $fAno   = $this->filtroAnoPartida('cp', $ano);
+        $params = array_merge($params, $fAno['params']);
 
         return $this->db->fetchAll("
             SELECT j.id, j.nome, j.foto_url,
@@ -553,7 +621,9 @@ class StatsService
                    COUNT(DISTINCT ep.partida_id) AS jogos
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada' {$where}
+            {$fAno['joins']}
             JOIN jogadores j ON j.id = ep.jogador_id
+            WHERE 1=1 {$fAno['where']}
             GROUP BY j.id, j.nome, j.foto_url
             HAVING participacoes > 0
             ORDER BY participacoes DESC, jogos ASC
@@ -565,10 +635,12 @@ class StatsService
      * Ranking de zagueiros/jogadores recuados.
      * Critérios: clean_sheets -> % por partida -> pontos -> assistências -> gols.
      */
-    public function getZagueiros(?int $campeonatoId = null, int $limit = 10): array
+    public function getZagueiros(?int $campeonatoId = null, int $limit = 10, ?int $ano = null): array
     {
         $where  = $campeonatoId ? "AND cp.campeonato_id = ?" : "";
         $params = $campeonatoId ? [$campeonatoId] : [];
+        $fAno   = $this->filtroAnoPartida('cp', $ano);
+        $params = array_merge($params, $fAno['params']);
 
         $sqlCS  = $this->sqlCleanSheet();
         $sqlVit = $this->sqlVitoria();
@@ -584,8 +656,9 @@ class StatsService
                    ROUND(SUM({$sqlPts}), 2) AS pontos
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas cp ON cp.id = ep.partida_id AND cp.status = 'finalizada' {$where}
+            {$fAno['joins']}
             JOIN jogadores j ON j.id = ep.jogador_id
-            WHERE j.joga_recuado = 1
+            WHERE j.joga_recuado = 1 {$fAno['where']}
             GROUP BY j.id, j.nome, j.foto_url, j.joga_recuado
             ORDER BY clean_sheets DESC, COALESCE(SUM({$sqlCS}) / NULLIF(COUNT(DISTINCT ep.partida_id), 0), 0) DESC, pontos DESC, assistencias DESC, gols DESC
             LIMIT {$limit}
@@ -593,19 +666,35 @@ class StatsService
     }
 
     /**
-     * Score Lendário (G.O.A.T.) — ranking completo com performance + títulos + prêmios.
+     * Score Lendário (G.O.A.T.) — ranking completo com performance + títulos + prêmios (global ou por ano).
      * Calcula em PHP para respeitar a mesma lógica de Pontos.php.
      */
-    public function getScoreLendario(int $limit = 50): array
+    public function getScoreLendario(int $limit = 50, ?int $ano = null): array
     {
-        $sqlBonusRod  = Pontos::sqlSubqueryBonusRodada('ep.jogador_id');
-        $sqlBonusCamp = Pontos::sqlSubqueryBonusCampeonato('ep.jogador_id');
+        $anoValido = ($ano !== null && $ano >= 2000 && $ano <= 2100) ? $ano : null;
+        $sqlBonusRod  = Pontos::sqlSubqueryBonusRodada('ep.jogador_id', $anoValido);
+        $sqlBonusCamp = Pontos::sqlSubqueryBonusCampeonato('ep.jogador_id', $anoValido);
 
         $sqlVit = $this->sqlVitoria('ep', 'part');
         $sqlEmp = $this->sqlEmpate('part');
         $sqlDer = $this->sqlDerrota('ep', 'part');
         $sqlCS     = $this->sqlCleanSheet('ep', 'part');
         $sqlEhCopa = Pontos::sqlIsFormatoCopa('c.formato');
+
+        $fAnoPart = $this->filtroAnoPartida('part', $anoValido, 'sl');
+        $sqlCondCampAno = $anoValido !== null ? "AND YEAR(c.data) = {$anoValido}" : '';
+        $sqlJoinGpAno = $anoValido !== null
+            ? "LEFT JOIN rodadas r_gp ON r_gp.id = gp.rodada_id LEFT JOIN campeonatos c_gp ON c_gp.id = gp.campeonato_id"
+            : '';
+        $sqlCondGpAno = $anoValido !== null
+            ? "AND YEAR(" . Pontos::sqlDataEfetivaPartida('gp', 'r_gp', 'c_gp') . ") = {$anoValido}"
+            : '';
+        $sqlMvpRodAno = $anoValido !== null
+            ? "(SELECT COUNT(*) FROM premios_rodada pr_m JOIN rodadas r_m ON r_m.id = pr_m.rodada_id WHERE pr_m.jogador_id = ep.jogador_id AND pr_m.tipo_premio IN ('mvp', 'mvp_rodada') AND YEAR(r_m.data) = {$anoValido})"
+            : "(SELECT COUNT(*) FROM premios_rodada pr_m WHERE pr_m.jogador_id = ep.jogador_id AND pr_m.tipo_premio IN ('mvp', 'mvp_rodada'))";
+        $sqlMvpCampAno = $anoValido !== null
+            ? "(SELECT COUNT(*) FROM campeonato_premios cp_m JOIN campeonatos c_m ON c_m.id = cp_m.campeonato_id WHERE cp_m.jogador_id = ep.jogador_id AND cp_m.tipo_premio = 'mvp' AND YEAR(c_m.data) = {$anoValido})"
+            : "(SELECT COUNT(*) FROM campeonato_premios cp_m WHERE cp_m.jogador_id = ep.jogador_id AND cp_m.tipo_premio = 'mvp')";
 
         $rows = $this->db->fetchAll("
             SELECT
@@ -624,22 +713,27 @@ class StatsService
                 SUM(COALESCE(ep.cartoes_azuis, 0))     AS cartoes_azuis,
                 SUM(COALESCE(ep.cartoes_vermelhos, 0)) AS cartoes_vermelhos,
                 (SELECT COUNT(*) FROM campeonato_partidas gp
+                 {$sqlJoinGpAno}
                  WHERE gp.status = 'finalizada'
                    AND (gp.goleiro_timeA_id = ep.jogador_id OR gp.goleiro_timeB_id = ep.jogador_id)
+                   {$sqlCondGpAno}
                 ) AS total_como_goleiro,
+                ({$sqlMvpRodAno} + {$sqlMvpCampAno}) AS total_mvps,
                 {$sqlBonusRod}  AS pts_premios_rodada,
                 {$sqlBonusCamp} AS pts_premios_camp,
                 (SELECT COUNT(*) FROM campeonato_vencedores cv
                  JOIN campeonatos c ON c.id = cv.campeonato_id
-                 WHERE cv.jogador_id = ep.jogador_id AND (cv.posicao = 1 OR cv.posicao IS NULL) AND NOT {$sqlEhCopa}) AS qtd_titulos_liga,
+                 WHERE cv.jogador_id = ep.jogador_id AND (cv.posicao = 1 OR cv.posicao IS NULL) AND NOT {$sqlEhCopa} {$sqlCondCampAno}) AS qtd_titulos_liga,
                 (SELECT COUNT(*) FROM campeonato_vencedores cv
                  JOIN campeonatos c ON c.id = cv.campeonato_id
-                 WHERE cv.jogador_id = ep.jogador_id AND (cv.posicao = 1 OR cv.posicao IS NULL) AND {$sqlEhCopa}) AS qtd_titulos_copa
+                 WHERE cv.jogador_id = ep.jogador_id AND (cv.posicao = 1 OR cv.posicao IS NULL) AND {$sqlEhCopa} {$sqlCondCampAno}) AS qtd_titulos_copa
             FROM campeonato_estatisticas_partida ep
             JOIN campeonato_partidas part ON part.id = ep.partida_id AND part.status = 'finalizada'
+            {$fAnoPart['joins']}
             JOIN jogadores j ON j.id = ep.jogador_id
+            WHERE 1=1 {$fAnoPart['where']}
             GROUP BY ep.jogador_id, j.nome, j.foto_url, j.joga_recuado
-        ");
+        ", $fAnoPart['params']);
 
         foreach ($rows as &$row) {
             $gols      = (int)$row['total_gols'];
@@ -685,6 +779,7 @@ class StatsService
             $row['qtd_titulos']      = $qtdTitulos;
             $row['qtd_titulos_liga'] = $qtdTitulosLiga;
             $row['qtd_titulos_copa'] = $qtdTitulosCopa;
+            $row['total_mvps']       = (int)($row['total_mvps'] ?? 0);
         }
         unset($row);
 
