@@ -62,6 +62,7 @@ const TIPO_LABEL: Record<string, { label: string; badge: string }> = {
   ajuste_admin_debito: { label: 'Débito Admin', badge: 'bg-red-500/15 text-red-300 border-red-500/30' },
   reembolso_recarga: { label: 'Reembolso', badge: 'bg-orange-500/15 text-orange-300 border-orange-500/30' },
   contestacao_recarga: { label: 'Contestação', badge: 'bg-red-500/15 text-red-300 border-red-500/30' },
+  recompensa_nivel_xp: { label: 'Bônus Nível XP', badge: 'bg-lime-500/15 text-lime-300 border-lime-500/30' },
 };
 
 export function LojinhaModal({ isOpen, onClose }: Props) {

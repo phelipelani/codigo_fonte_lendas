@@ -14,7 +14,9 @@
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../utils/HttpError.php';
+require_once __DIR__ . '/../utils/Pontos.php';
 require_once __DIR__ . '/../services/VinculacaoJogadorService.php';
+require_once __DIR__ . '/../services/XpCarreiraService.php';
 
 class JogadorController
 {
@@ -499,7 +501,7 @@ class JogadorController
 
         // Títulos
         $titulos = $this->db->fetchAll("
-            SELECT c.id, c.nome
+            SELECT c.id, c.nome, c.formato
             FROM campeonato_vencedores cv
             JOIN campeonatos c ON c.id = cv.campeonato_id
             WHERE cv.jogador_id = ?
@@ -756,14 +758,51 @@ class JogadorController
             'jogos'        => (int)$jogos,
         ];
 
+        // Cálculo oficial do XP e Nível de Carreira (separado do nivel técnico 0..10 de sorteio)
+        $ehDefensivoXp = (mb_strtolower((string)($jogador['posicao'] ?? ''), 'UTF-8') === 'goleiro')
+            || !empty($jogador['joga_recuado']);
+        $titulosCopaXp = 0;
+        $titulosLigaXp = 0;
+        foreach ($titulos as $tRow) {
+            if (Pontos::isFormatoCopa((string)($tRow['formato'] ?? ''))) {
+                $titulosCopaXp++;
+            } else {
+                $titulosLigaXp++;
+            }
+        }
+        $premiosCampPositivos = count(array_filter(
+            $premiosCamp,
+            fn($p) => !str_starts_with(mb_strtolower((string)($p['tipo_premio'] ?? ''), 'UTF-8'), 'pe_de_rato')
+        ));
+        $premiosRodadaPositivos = count(array_filter(
+            $premiosRodada,
+            fn($p) => !str_starts_with(mb_strtolower((string)($p['tipo_premio'] ?? ''), 'UTF-8'), 'pe_de_rato')
+        ));
+        $xpCarreira = XpCarreiraService::calcularXpDeContadores([
+            'jogos'              => (int)($totais['jogos'] ?? 0),
+            'vitorias'           => (int)($desempenho['vitorias'] ?? 0),
+            'empates'            => (int)($desempenho['empates'] ?? 0),
+            'derrotas'           => (int)($desempenho['derrotas'] ?? 0),
+            'gols'               => (int)($totais['gols'] ?? 0),
+            'assists'            => (int)($totais['assists'] ?? 0),
+            'clean_sheets'       => (int)($totais['clean_sheets'] ?? 0),
+            'premios_rodada'     => $premiosRodadaPositivos,
+            'premios_campeonato' => $premiosCampPositivos,
+            'titulos_copa'       => $titulosCopaXp,
+            'titulos_liga'       => $titulosLigaXp,
+        ], $ehDefensivoXp);
+
         http_response_code(200);
         echo json_encode([
-            'id'           => (int)$jogador['id'],
-            'nome'         => $jogador['nome'],
-            'posicao'      => $jogador['posicao'],
-            'nivel'        => (int)$jogador['nivel'],
-            'jogarRecuado' => (bool)$jogador['joga_recuado'],
-            'joga_recuado' => (bool)$jogador['joga_recuado'],
+            'id'             => (int)$jogador['id'],
+            'nome'           => $jogador['nome'],
+            'posicao'        => $jogador['posicao'],
+            'nivel'          => (int)$jogador['nivel'],
+            'nivel_tecnico'  => (int)$jogador['nivel'],
+            'nivel_carreira' => (int)$xpCarreira['nivel'],
+            'xp'             => $xpCarreira,
+            'jogarRecuado'   => (bool)$jogador['joga_recuado'],
+            'joga_recuado'   => (bool)$jogador['joga_recuado'],
             'fotoUrl'      => $jogador['foto_url'],
             'foto_url'     => $jogador['foto_url'],
             'avatarUrl'    => $jogador['avatar_url'],
@@ -844,12 +883,13 @@ class JogadorController
             $brasaoId = 'brasao_0';
         }
 
-        $nivelJogador   = max(1, (int)($jogador['nivel'] ?? 1));
+        $xpJogador      = (new XpCarreiraService($this->db))->calcularXpJogador($id);
+        $nivelCarreira  = max(1, (int)($xpJogador['nivel'] ?? 1));
         $nivelExigido   = $brasoesNivelMinimo[$brasaoId];
         $isBrasaoPadrao = in_array($brasaoId, ['brasao_0', 'brasao_padrao'], true);
 
-        if (!$isBrasaoPadrao && $nivelJogador < $nivelExigido) {
-            throw new HttpError("Você precisa atingir o nível {$nivelExigido} para desbloquear este brasão. Seu nível atual é {$nivelJogador}.", 403);
+        if (!$isBrasaoPadrao && $nivelCarreira < $nivelExigido) {
+            throw new HttpError("Você precisa atingir o Nível {$nivelExigido} de Carreira para desbloquear este brasão. Seu nível atual é {$nivelCarreira}.", 403);
         }
 
         $allowedFrames = ['original', 'neon_pink', 'neon_green', 'dark_elite', 'gold', 'classic'];

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { VestiarioConfigData } from './PlayerHeroCard';
 import { getBrasaoById, getSafeImageUrl } from '../config/brasoesCatalog';
+import { resolverNivelCarreira } from '../config/xpCarreiraConfig';
 import logoLendas from '@/assets/Logo.webp';
 import { isIOSDevice, copyToClipboard } from '@/lib/iosUtils';
 
@@ -42,7 +43,7 @@ export const VestiarioShareModal: React.FC<VestiarioShareModalProps> = ({
     ? (vestiarioConfig?.foto_recortada_url || perfil?.foto_url || perfil?.avatar_url)
     : (perfil?.foto_url || perfil?.avatar_url);
   const safeFotoUrl = getSafeImageUrl(rawFotoUrl);
-  const nivelJogador = Number(perfil?.nivel || 1);
+  const nivelJogador = resolverNivelCarreira(perfil);
 
   const photoScale = Number(vestiarioConfig?.foto_scale || 1.0);
   const photoOffsetX = Number(vestiarioConfig?.foto_offset_x || 0);

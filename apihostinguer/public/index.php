@@ -112,6 +112,8 @@ require_once __DIR__ . '/../src/controllers/AlbumController.php';
 require_once __DIR__ . '/../src/controllers/BetsController.php';
 require_once __DIR__ . '/../src/controllers/DashboardController.php';
 require_once __DIR__ . '/../src/services/CarteiraService.php';
+require_once __DIR__ . '/../src/services/XpCarreiraService.php';
+require_once __DIR__ . '/../src/controllers/XpController.php';
 require_once __DIR__ . '/../src/services/MercadoPagoService.php';
 require_once __DIR__ . '/../src/services/FinanceiroRecargaService.php';
 require_once __DIR__ . '/../src/controllers/FinanceiroRecargaController.php';
@@ -2150,6 +2152,18 @@ try {
     if (preg_match('#^/admin/financeiro/recargas/(\d+)$#', $path, $m) && $method === 'GET') {
         AuthMiddleware::isAdmin();
         (new FinanceiroRecargaController())->adminDetalhe((int)$m[1]); exit;
+    }
+
+    // =========================================================
+    // XP DE CARREIRA, NÍVEIS & RECOMPENSAS
+    // =========================================================
+    if ($path === '/xp/status' && $method === 'GET') {
+        AuthMiddleware::handle();
+        (new XpController())->status(); exit;
+    }
+    if ($path === '/xp/recompensas/marcar-visto' && $method === 'POST') {
+        AuthMiddleware::handle();
+        (new XpController())->marcarVisto(); exit;
     }
 
     // =========================================================

@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { isLiveMatchPath } from '@/lib/iosUtils';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorBoundary } from './ErrorBoundary';
+import { XpLevelUpModal } from '@/features/perfil/components/XpLevelUpModal';
 
 const PageFallback = () => (
   <div className="space-y-4 animate-pulse">
@@ -101,6 +102,9 @@ export const AppLayout = () => {
 
       {/* Menu Gaveta Expansível "Mais Opções" */}
       <MoreOptionsMenu />
+
+      {/* Modal global de exibição única para Bônus Retroativos de Carreira e Novos Level-Ups */}
+      <XpLevelUpModal suppressed={isLiveMatch} />
     </div>
   );
 };

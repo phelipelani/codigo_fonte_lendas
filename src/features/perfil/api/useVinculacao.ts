@@ -126,6 +126,7 @@ export function useConfirmarAutoVinculacao() {
     onSuccess: (data) => {
       applySessionUpdate(data);
       queryClient.invalidateQueries({ queryKey: ["perfil"] });
+      queryClient.invalidateQueries({ queryKey: ["xp-status"] });
       queryClient.invalidateQueries({ queryKey: ["vinculacao-minhas-solicitacoes"] });
       queryClient.invalidateQueries({ queryKey: ["notificacoes"] });
       queryClient.invalidateQueries({ queryKey: ["notificacoes-count"] });
@@ -160,6 +161,7 @@ export function useResponderSolicitacaoVinculacao() {
       if (variables.acao === "aprovar") {
         applySessionUpdate(data);
         queryClient.invalidateQueries({ queryKey: ["perfil"] });
+        queryClient.invalidateQueries({ queryKey: ["xp-status"] });
         toast.success("Vinculação autorizada! Seu histórico esportivo já está disponível.");
       } else {
         toast.info("Solicitação de vinculação recusada.");

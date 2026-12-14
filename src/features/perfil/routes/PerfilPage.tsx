@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { useAuthStore } from '@/store/useAuthStore';
 import api from '@/api';
 import { calcOverall, getRarity } from '../components/raritySystem';
+import { resolverNivelCarreira } from '../config/xpCarreiraConfig';
 import { VestiarioHeader } from '../components/VestiarioHeader';
 import { PlayerHeroCard, VestiarioConfigData } from '../components/PlayerHeroCard';
 import { VestiarioKpisGrid } from '../components/VestiarioKpisGrid';
@@ -450,7 +451,7 @@ export default function PerfilPage() {
         initialConfig={vestiarioConfig}
         fotoUrl={perfil.foto_url || perfil.avatar_url}
         overall={overallData.overall}
-        nivelJogador={perfil.nivel || 1}
+        nivelJogador={resolverNivelCarreira(perfil)}
         perfil={perfil}
       />
 

@@ -1,12 +1,19 @@
 // Arquivo: src/features/perfil/components/PlayerHeroCard.tsx
 // Card Esportivo de Lenda do Vestiário — Identidade Visual Oficial com Brasão Colecionável
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Crown, Sparkles, Palette, Share2, Shield, Flame, Trophy, Award, Zap } from 'lucide-react';
+import { Crown, Sparkles, Palette, Share2, Shield, Gift, Zap, HelpCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { getRarity } from './raritySystem';
 import { getBrasaoById } from '../config/brasoesCatalog';
+import {
+  XpCarreiraPayload,
+  REGRAS_GANHO_XP,
+  resolverNivelCarreira,
+  xpMinimoParaNivel,
+  formatarResumoRecompensa,
+} from '../config/xpCarreiraConfig';
 
 export interface VestiarioConfigData {
   jogador_id?: number;
@@ -53,10 +60,18 @@ export const PlayerHeroCard: React.FC<PlayerHeroCardProps> = ({
     ? (vestiarioConfig?.foto_recortada_url || perfil?.foto_url || perfil?.avatar_url)
     : (perfil?.foto_url || perfil?.avatar_url);
 
+  const [mostrarRegrasXp, setMostrarRegrasXp] = useState(false);
   const photoScale = vestiarioConfig?.foto_scale ?? 1.0;
   const photoOffsetX = vestiarioConfig?.foto_offset_x ?? 0;
   const photoOffsetY = vestiarioConfig?.foto_offset_y ?? 0;
-  const nivelJogador = Number(perfil?.nivel || 1);
+  const nivelJogador = resolverNivelCarreira(perfil);
+
+  const xpInfo: XpCarreiraPayload | null = perfil?.xp ?? null;
+  const xpTotal = xpInfo?.xp_total ?? xpMinimoParaNivel(nivelJogador);
+  const proximoNivel = xpInfo?.proximo_nivel ?? nivelJogador + 1;
+  const xpFaltante = xpInfo?.xp_faltante ?? Math.max(0, xpMinimoParaNivel(proximoNivel) - xpTotal);
+  const progressoXpPct = xpInfo?.progresso_percentual ?? 0;
+  const resumoProximaRecompensa = formatarResumoRecompensa(xpInfo?.proxima_recompensa);
 
   // Estatísticas oficiais reais coletadas
   const stats = perfil?.stats || {};
@@ -210,6 +225,75 @@ export const PlayerHeroCard: React.FC<PlayerHeroCardProps> = ({
                   <p className="text-xs sm:text-sm text-[#9AA7B8] font-sans">
                     Cada partida e cada vitória consolidam seu legado dentro de campo.
                   </p>
+                </div>
+
+                {/* ── BARRA DE PROGRESSO DE XP DE CARREIRA & PRÓXIMA RECOMPENSA ── */}
+                <div className="mt-4 rounded-2xl bg-[#0D131F]/85 border border-[#273244] p-3.5 text-left">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 text-xs font-sport font-black uppercase tracking-wider text-white">
+                        <Zap size={13} className="text-[#A3FF12]" />
+                        Carreira NV {nivelJogador}
+                      </span>
+                      <span className="text-[11px] font-mono font-bold text-[#A3FF12] bg-[#A3FF12]/10 border border-[#A3FF12]/25 px-2 py-0.5 rounded-full">
+                        {xpTotal.toLocaleString('pt-BR')} XP
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-sans text-[#9AA7B8]">
+                        Faltam <strong className="text-white">{xpFaltante.toLocaleString('pt-BR')} XP</strong> p/ NV {proximoNivel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setMostrarRegrasXp((v) => !v)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#1C2635] hover:bg-[#273449] border border-white/10 text-[10px] font-sport font-bold uppercase tracking-wider text-cyan-300 transition-colors cursor-pointer"
+                      >
+                        <HelpCircle size={11} />
+                        Como ganhar XP
+                        {mostrarRegrasXp ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="w-full h-2.5 rounded-full bg-[#1C2635] overflow-hidden border border-white/5">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#FF087F] via-[#F97316] to-[#A3FF12] transition-all duration-500"
+                      style={{ width: `${Math.max(4, Math.min(100, progressoXpPct))}%` }}
+                    />
+                  </div>
+
+                  {resumoProximaRecompensa && (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="inline-flex items-center gap-1.5 text-amber-300 font-sans">
+                        <Gift size={12} className="text-[#FF087F] shrink-0" />
+                        <span>
+                          Prêmio NV {proximoNivel}: <strong className="text-white">{resumoProximaRecompensa}</strong>
+                        </span>
+                      </span>
+                      {xpInfo?.proximo_brasao && xpInfo.proximo_brasao.nivel_minimo > proximoNivel && (
+                        <span className="text-[10px] text-[#9AA7B8] font-sans">
+                          Próximo brasão ({xpInfo.proximo_brasao.nome}) no NV {xpInfo.proximo_brasao.nivel_minimo}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {mostrarRegrasXp && (
+                    <div className="mt-3 pt-3 border-t border-[#273244]/80 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {REGRAS_GANHO_XP.map((regra) => (
+                        <div
+                          key={regra.acao}
+                          className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#141C2B]/90 border border-white/5 text-[11px]"
+                        >
+                          <span className="text-[#9AA7B8] truncate pr-2">{regra.acao}</span>
+                          <span className={cn('font-mono font-bold shrink-0', regra.destaque)}>
+                            {regra.valor}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* ── 3. ESTATÍSTICAS REAIS COLETADAS (SUBSTITUINDO OS PILARES INTERNOS) ── */}
